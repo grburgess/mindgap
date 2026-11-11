@@ -416,6 +416,103 @@ def install_hooks(settings_path=None, bin_dir=None, include_capture=False) -> li
     return added
 
 
+def _read_json_or_empty(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        raw = path.read_text(encoding="utf-8")
+        return json.loads(raw) if raw.strip() else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write_json_with_backup(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    bak = path.with_name(path.name + ".bak")
+    if path.exists() and path.read_text(encoding="utf-8", errors="ignore").strip() and not bak.exists():
+        bak.write_text(path.read_text(encoding="utf-8", errors="ignore"), encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def _antigravity_hook_spec(bin_dir: Path, include_capture: bool = False) -> dict:
+    spec = {
+        "SessionStart": [
+            {"type": "command", "command": str(bin_dir / "mindgap-recall-hook")}
+        ],
+        "PreInvocation": [
+            {"type": "command", "command": str(bin_dir / "mindgap-prompt-recall-hook")}
+        ],
+        "PreToolUse": [
+            {
+                "matcher": "ask_question|mcp_mindgap_.*|mcp__mindgap__.*",
+                "hooks": [{"type": "command", "command": str(bin_dir / "mindgap-askuser-hook")}],
+            }
+        ],
+        "PostToolUse": [
+            {
+                "matcher": "ask_question",
+                "hooks": [{"type": "command", "command": f"{bin_dir / 'mindgap-askuser-hook'} --post"}],
+            }
+        ],
+    }
+    if include_capture:
+        spec["Stop"] = [
+            {"type": "command", "command": str(bin_dir / "mindgap-capture-hook")}
+        ]
+    return spec
+
+
+def install_antigravity(config_dir=None, bin_dir=None, include_capture=False, skills_dir=None) -> list:
+    """Register mindgap hooks, MCP server, and skills in Antigravity's global
+    ~/.gemini/config/ directory. Idempotent; preserves unrelated keys and backs up
+    existing files once to *.bak. Returns the config files updated."""
+    config_dir = Path(config_dir) if config_dir else Path.home() / ".gemini" / "config"
+    bin_dir = Path(bin_dir) if bin_dir else Path.home() / ".local" / "bin"
+    skills_dir = (
+        Path(skills_dir)
+        if skills_dir is not None
+        else config.PKG_DIR.parent / "mindgap-plugin" / "skills"
+    )
+    updated = []
+
+    # 1. Lifecycle hooks (~/.gemini/config/hooks.json)
+    hooks_path = config_dir / "hooks.json"
+    hooks_data = _read_json_or_empty(hooks_path)
+    wanted_spec = _antigravity_hook_spec(bin_dir, include_capture=include_capture)
+    existing_spec = hooks_data.get("mindgap")
+    if isinstance(existing_spec, dict) and "enabled" in existing_spec:
+        wanted_spec = {"enabled": existing_spec["enabled"], **wanted_spec}
+    if existing_spec != wanted_spec:
+        hooks_data["mindgap"] = wanted_spec
+        _write_json_with_backup(hooks_path, hooks_data)
+        updated.append("hooks.json")
+
+    # 2. Global MCP server (~/.gemini/config/mcp_config.json)
+    mcp_path = config_dir / "mcp_config.json"
+    mcp_data = _read_json_or_empty(mcp_path)
+    servers = mcp_data.setdefault("mcpServers", {})
+    existing_mcp = servers.get("mindgap")
+    target_mcp = str(bin_dir / "mindgap-mcp")
+    mcp_cmd = existing_mcp.get("command", "") if isinstance(existing_mcp, dict) else ""
+    if not (mcp_cmd == target_mcp or (mcp_cmd and Path(mcp_cmd.split()[0]).exists())):
+        servers["mindgap"] = {"command": target_mcp, "args": []}
+        _write_json_with_backup(mcp_path, mcp_data)
+        updated.append("mcp_config.json")
+
+    # 3. Global skills entry (~/.gemini/config/skills.json) when source skills dir exists
+    if skills_dir.is_dir():
+        skills_path = config_dir / "skills.json"
+        skills_data = _read_json_or_empty(skills_path)
+        entries = skills_data.setdefault("entries", [])
+        resolved_skills = str(skills_dir.resolve())
+        if not any(isinstance(e, dict) and e.get("path") == resolved_skills for e in entries):
+            entries.append({"path": resolved_skills})
+            _write_json_with_backup(skills_path, skills_data)
+            updated.append("skills.json")
+
+    return updated
+
+
 # Pre docs/MIGRATION.md layout -> $MINDGAP_HOME/learning/<skill>/. (skill, src-rel, dst-rel).
 # meta-trainer's code lives in its own repo, but its ledgers are the same
 # $MINDGAP_HOME/learning/ concern this repo documents and migrates for the others.
@@ -517,8 +614,11 @@ def cmd_install(args):
         added = install_hooks(bin_dir=bin_dir, include_capture=enable_capture)
         print(f"registered Claude Code hooks: {', '.join(added)}" if added
               else "Claude Code recall hooks already registered")
+        agy_updated = install_antigravity(bin_dir=bin_dir, include_capture=enable_capture)
+        print(f"configured Antigravity (~/.gemini/config): {', '.join(agy_updated)}" if agy_updated
+              else "Antigravity hooks/MCP/skills already configured")
         if not enable_capture:
-            print("note: SessionEnd auto-capture (learnings -> graph on every session exit) is "
+            print("note: SessionEnd/Stop auto-capture (learnings -> graph on every session exit) is "
                   "NOT enabled -- it spends model calls, so it's opt-in. Enable it with:")
             print("      mindgap install --enable-capture")
 

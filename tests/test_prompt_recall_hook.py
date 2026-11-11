@@ -101,6 +101,31 @@ class PromptRecallHookTest(unittest.TestCase):
         self.assertEqual(prompt_tokens("Should we add a cache layer to WIDGET?"),
                          ["cache", "layer", "widget"])
 
+    def test_antigravity_pre_invocation_emits_ephemeral_message(self):
+        proc = self._run({
+            "conversationId": "conv-99",
+            "workspacePaths": ["/tmp/widget_app"],
+            "hookEventName": "PreInvocation",
+            "lastUserInput": "Should we add a cache layer to WIDGET?",
+        })
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = json.loads(proc.stdout)
+        self.assertIn("injectSteps", out)
+        msg = out["injectSteps"][0]["ephemeralMessage"]
+        self.assertIn("decision-widget-cache-program-closed", msg)
+        evt = json.loads((self.home / "activity.jsonl").read_text().splitlines()[-1])
+        self.assertEqual(evt["actor"], "prompt-recall:conv-99")
+
+    def test_antigravity_no_match_emits_empty_json_object(self):
+        proc = self._run({
+            "conversationId": "conv-100",
+            "workspacePaths": ["/tmp/x"],
+            "hookEventName": "PreInvocation",
+            "lastUserInput": "hello there",
+        })
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(json.loads(proc.stdout), {})
+
 
 if __name__ == "__main__":
     unittest.main()

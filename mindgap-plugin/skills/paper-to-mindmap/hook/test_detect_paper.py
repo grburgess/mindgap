@@ -60,6 +60,13 @@ class DetectPaperTest(unittest.TestCase):
         self.assertEqual(p.returncode, 0)
         self.assertEqual(p.stdout.strip(), "")
 
+    def test_antigravity_read_file_pdf_returns_empty_json_object(self):
+        out, rc = run({"conversationId": "c1", "hookEventName": "PostToolUse",
+                       "toolName": "read_file",
+                       "toolInput": {"Path": "/papers/attention.pdf"}})
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out), {})
+
 
 if __name__ == "__main__":
     unittest.main()

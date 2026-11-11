@@ -69,6 +69,16 @@ Register the MCP at **user scope** so every Claude Code session, in any director
 
 `-s user` is what makes it global (the default scope is local/current-dir only). The launcher self-locates and the DB lives in `~/.mindgap`, so it runs from anywhere. A source checkout also ships a project-scoped `.mcp.json` → `./bin/mindgap-mcp`, active only inside this repo.
 
+### Antigravity (skills + hooks + MCP)
+`mindgap` works natively with Google Antigravity (`agy` CLI, Antigravity IDE, and Antigravity 2.0):
+
+- **Global install (recommended):** running `mindgap install` (or `./install.sh`) automatically configures `~/.gemini/config/hooks.json`, `~/.gemini/config/mcp_config.json`, and `~/.gemini/config/skills.json` when `~/.gemini/` is present (pass `--enable-capture` to also wire `mindgap-capture-hook` on `Stop`).
+- **Native plugin install:** `mindgap-plugin/` ships a native Antigravity plugin (`plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`, and all 12 skills):
+      agy plugin validate ./mindgap-plugin
+      agy plugin install ./mindgap-plugin
+      agy mcp add mindgap mindgap-mcp
+- **Source checkout:** `.agents/skills.json` and `.agents/hooks.json` in this repo automatically expose all 12 skills and lifecycle hooks when working inside the checkout.
+
 ### OpenCode (skills + MCP)
 The repo ships `.opencode/opencode.json` — it registers the `mindgap` MCP server
 (`./bin/mindgap-mcp`, active only inside this repo), pins the `model` to
@@ -248,14 +258,16 @@ The graph is designed to be fed by recurring autonomous sessions that scan Confl
 
 ## Recall hooks (on by default)
 
-`mindgap install` registers two read-only Claude Code hooks in `~/.claude/settings.json`
+`mindgap install` registers two read-only recall hooks in `~/.claude/settings.json` (for Claude Code)
+and `~/.gemini/config/hooks.json` (for Antigravity)
 (idempotent; an existing entry for the same script is kept; the file is backed up once to
-`settings.json.bak`; skip with `--no-hooks`):
+`.bak`; skip with `--no-hooks`):
 
 - **SessionStart** → `bin/mindgap-recall-hook`: nodes matching the folder name, plus the newest
-  cross-project `global-learning` rows.
-- **UserPromptSubmit** → `bin/mindgap-prompt-recall-hook`: nodes matching the *words of the
-  prompt* (stemmed, title/tags/id, always at least two matching words, decisions and gotchas weighted up), up to 6.
+  cross-project `global-learning` rows (injected as a `systemMessage` on Antigravity or plain text on Claude Code).
+- **UserPromptSubmit** (Claude Code) / **PreInvocation** (Antigravity) → `bin/mindgap-prompt-recall-hook`: nodes matching the *words of the
+  prompt* (stemmed, title/tags/id, always at least two matching words, decisions and gotchas weighted up), up to 6
+  (injected as an `ephemeralMessage` on Antigravity or plain text on Claude Code).
   Session-start recall is newest-first, so in a busy project an old closed decision never makes
   the cut; this one ranks by the question.
 

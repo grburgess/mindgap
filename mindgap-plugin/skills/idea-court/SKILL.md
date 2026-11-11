@@ -15,9 +15,9 @@ Planning a survey (use deep-research); executing one (loop-system); capturing on
 | Stage | Engine | Proven shape | Reference template |
 |---|---|---|---|
 | 1 Ideate | inline | mine_enrich + mine_connect on the new cluster; collide steals × gaps × in-house assets into `idea-*` nodes | — |
-| 2 Verify | Workflow | 5 ideas ≈ 16 agents: proposer per idea → 2 lenses per idea → 1 synthesis | references/wf-verify-ideas.js |
+| 2 Verify | Workflow / `invoke_subagent` fan-out | 5 ideas ≈ 16 agents: proposer per idea → 2 lenses per idea → 1 synthesis | references/wf-verify-ideas.js |
 | 3 Gate | inline/bq | find the SHARED unmeasured assumption across survivors; run the one cheapest query that gates several ideas at once — same session, not a ticket | — |
-| 4 Debate | Workflow | 4 advocates → cross-exam → claim auditor → judge ≈ 10 agents | references/wf-build-debate.js |
+| 4 Debate | Workflow / `invoke_subagent` fan-out | 4 advocates → cross-exam → claim auditor → judge ≈ 10 agents | references/wf-build-debate.js |
 | 5 Stage | ingest | verdicts → node appendices; ruling → `decision-*`; next steps → dependency-edged `proj-*` with gates + first-actions | references/graph-conventions.md |
 
 Precedent-hunting fan-out (does an integrated system already solve the whole spec?): references/wf-precedent-fanout.js.
@@ -38,7 +38,7 @@ Precedent-hunting fan-out (does an integrated system already solve the whole spe
 ## Runtime gotchas (will burn a session if unknown)
 
 - Workflow synthesis agents are **blocked from Write** ("return findings as text") — synthesis RETURNS fenced markdown; the orchestrator extracts and writes the file.
-- Model tiers per user CLAUDE.md: scouts/lenses `opus`, mechanical `haiku` low, judge/synthesis omit model + `effort:'high'`. `sonnet` = 5.5 (works since 2026-10-03); on `[1m]`/variant sessions aliases die at spawn — probe per session.
+- Model tiers: Claude Code (`opus` for scouts/lenses, `haiku` low for mechanical, omit model + `effort:'high'` for judge/synthesis); Antigravity `invoke_subagent` (`Model: "pro"` for scouts/lenses, `"flash_lite"` for mechanical, `"inherit"` for judge/synthesis; emit `agent.start`/`agent.done` to `live-view` per agent when running via `invoke_subagent`).
 - MCP servers cache auth at startup; after a gcloud re-auth use the `bq` CLI, not the BigQuery MCP.
 - `mindgap_ingest` validates edges whole-payload (no partial commit); `created_by` ∈ {`loop:<name>`, `manual`, `mcp`, `skill:*`}; keep payloads out of context (generate JSON with a script, ingest via `mindgap ingest - < payload.json`).
 - Read a completed workflow's truncated result from its task output file with python, not into context.

@@ -73,16 +73,26 @@ def keyword_hits(text: str, keywords) -> bool:
 
 
 def message_text(jsonl: str) -> str:
-    """User + assistant prose from a transcript JSONL. Skips hook attachments,
-    tool calls/results and meta records, which carry our own recall output."""
+    """User + assistant prose from a Claude Code or Antigravity transcript JSONL.
+    Skips hook attachments, tool calls/results and meta records, which carry our
+    own recall output."""
     out = []
     for line in jsonl.splitlines():
         try:
             rec = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(rec, dict) or rec.get("type") not in ("user", "assistant") \
-                or rec.get("isMeta"):
+        if not isinstance(rec, dict) or rec.get("isMeta"):
+            continue
+        rtype = rec.get("type")
+        # Antigravity transcript.jsonl format: USER_INPUT and PLANNER_RESPONSE steps
+        if rtype in ("USER_INPUT", "PLANNER_RESPONSE"):
+            content = rec.get("content")
+            if isinstance(content, str) and not content.lstrip().startswith("## mindgap recall (auto,"):
+                out.append(content)
+            continue
+        # Claude Code transcript format: user and assistant records
+        if rtype not in ("user", "assistant"):
             continue
         content = (rec.get("message") or {}).get("content")
         if isinstance(content, str):

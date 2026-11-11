@@ -23,12 +23,12 @@ GLOBAL   global-learnings.md  +  mindgap
          ~/.claude/skills/**                        (tier-2, gated)
          mindgap-plugin/skills/**              (tier-2, gated)
    |
-PROJECT  <project>/CLAUDE.md            <- one marked block, gated diff
-         <project>/.claude/PROJECT-LEARNINGS.md     <- ledger, authoritative
+PROJECT  <project>/CLAUDE.md (or AGENTS.md / GEMINI.md) <- one marked block, gated diff
+         <project>/.claude/PROJECT-LEARNINGS.md     <- ledger, authoritative (shared across harnesses)
    |
 LOOP     self-learning-loop/<name>/{GOAL,STATE,STRATEGY}.md
          meta-training/<name>/{GOAL.md,STATE.json + STATE.md render}
-         <project>/.claude/skills/<loop>-lessons/   (optional)
+         <project>/.claude/skills/<loop>-lessons/   (optional; or .agents/skills/<loop>-lessons/)
 ```
 
 Each layer reads the one above it: a loop reads the ledger at RESUME, the
@@ -42,8 +42,8 @@ layers above and below it only under the phase-5 gates.
 Locate, in this order: the project root; every
 `self-learning-loop/*/STATE.md` AND every `meta-training/*/STATE.json`
 beneath it; the ledger at
-`<project>/.claude/PROJECT-LEARNINGS.md`; the project `CLAUDE.md`;
-`<project>/.claude/skills/*-lessons/`.
+`<project>/.claude/PROJECT-LEARNINGS.md`; the project `CLAUDE.md` (or `AGENTS.md` / `GEMINI.md` if `CLAUDE.md` is absent);
+`<project>/.claude/skills/*-lessons/` and `<project>/.agents/skills/*-lessons/`.
 
 A meta-training run's STATE.md is a RENDER of STATE.json (`meta_loop`'s
 state of record) — read both, but this skill NEVER writes either: no
@@ -190,10 +190,10 @@ layer exists to prevent.
 | mindgap nodes/edges | auto |
 | global-learnings tier-1 rows | auto (dedup first; a row step 2 wrote this session is a phase-4 candidate, not a dedup hit) |
 | mechanical fixes (`dead-map`, `stuck`) | auto — `stuck` reset only at mtime >24h AND `Last session` not today; a `dead-map` id is never synthesised |
-| project `CLAUDE.md` | **gated — show diff, wait** |
+| project `CLAUDE.md` (or `AGENTS.md` / `GEMINI.md`) | **gated — show diff, wait** |
 | `~/.claude/skills/**` | **gated** |
 | `mindgap-plugin/skills/**` | **gated** |
-| `<project>/.claude/skills/**` | **gated** |
+| `<project>/.claude/skills/**` / `<project>/.agents/skills/**` | **gated** |
 | any retire / delete, anywhere | **gated — show list, wait** |
 
 Gated means: show the exact diff or list before writing. Never bundle a
@@ -301,11 +301,11 @@ Then write ledger §9's run-log line.
 
 ## Model routing
 
-| stage | route |
-|---|---|
-| mechanical audit, ledger formatting | `model:'haiku'`, low effort |
-| promotion verifiers | `model:'opus'` |
-| contradiction hunt, final synthesis | omit `model` — inherit the ceiling |
+| stage | route (Claude Code) | route (Antigravity `invoke_subagent`) |
+|---|---|---|
+| mechanical audit, ledger formatting | `model:'haiku'`, low effort | `Model: "flash_lite"` |
+| promotion verifiers | `model:'opus'` | `Model: "pro"`, `TypeName: "research"` |
+| contradiction hunt, final synthesis | omit `model` — inherit the ceiling | `Model: "inherit"` |
 
 Route explicitly to a plain alias and never assume one resolves: aliases
 resolve against the session's model variant, so on a `[1m]` session an

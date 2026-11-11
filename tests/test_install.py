@@ -101,5 +101,38 @@ class InstallHooksTest(unittest.TestCase):
                          ["/usr/bin/true", str(self.bin / "mindgap-recall-hook")])
 
 
+class InstallAntigravityTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.cfg_dir = Path(self.tmp.name) / "gemini" / "config"
+        self.cfg_dir.mkdir(parents=True)
+        self.bin = Path(self.tmp.name) / "bin"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_handles_empty_mcp_config_and_is_idempotent(self):
+        # Simulate an existing 0-byte mcp_config.json
+        (self.cfg_dir / "mcp_config.json").write_text("")
+        res1 = cli.install_antigravity(config_dir=self.cfg_dir, bin_dir=self.bin,
+                                       include_capture=True)
+        self.assertIn("hooks.json", res1)
+        self.assertIn("mcp_config.json", res1)
+        self.assertIn("skills.json", res1)
+
+        mcp_data = json.loads((self.cfg_dir / "mcp_config.json").read_text())
+        self.assertIn("mindgap", mcp_data["mcpServers"])
+
+        hooks_data = json.loads((self.cfg_dir / "hooks.json").read_text())
+        self.assertIn("SessionStart", hooks_data["mindgap"])
+        self.assertIn("PreInvocation", hooks_data["mindgap"])
+        self.assertIn("Stop", hooks_data["mindgap"])
+
+        # Second call is idempotent
+        res2 = cli.install_antigravity(config_dir=self.cfg_dir, bin_dir=self.bin,
+                                       include_capture=True)
+        self.assertEqual(res2, [])
+
+
 if __name__ == "__main__":
     unittest.main()

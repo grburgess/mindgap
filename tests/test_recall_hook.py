@@ -122,6 +122,36 @@ class RecallHookTest(unittest.TestCase):
         self.assertEqual(tokens_from_cwd("/a/b/src"), [])
         self.assertEqual(tokens_from_cwd(""), [])
 
+    def test_antigravity_input_and_json_inject_steps_output(self):
+        proc, _ = self._run({
+            "conversationId": "conv-42",
+            "workspacePaths": ["/tmp/loop-system"],
+            "hookEventName": "SessionStart",
+            "mode": "AGENT",
+        })
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        out = json.loads(proc.stdout)
+        self.assertIn("injectSteps", out)
+        self.assertEqual(len(out["injectSteps"]), 1)
+        sys_msg = out["injectSteps"][0]["systemMessage"]
+        msg = sys_msg["systemMessage"] if isinstance(sys_msg, dict) else sys_msg
+        self.assertIn("loop-system [concept]", msg)
+        self.assertIn("gl-2026-07-01-tail-metric", msg)
+        events = [json.loads(l) for l in
+                  (self.home / "activity.jsonl").read_text().splitlines()]
+        self.assertEqual(events[-1]["actor"], "recall:conv-42")
+
+    def test_antigravity_disabled_emits_empty_json_object(self):
+        (self.home / "capture.json").write_text(
+            json.dumps({"enabled": True, "recall": {"enabled": False}}))
+        proc, _ = self._run({
+            "conversationId": "conv-43",
+            "workspacePaths": ["/tmp/loop-system"],
+            "hookEventName": "SessionStart",
+        })
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(json.loads(proc.stdout), {})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -37,7 +37,7 @@ import re
 import sys
 from datetime import date
 
-from . import activity, capture, config
+from . import activity, capture, config, hook_io
 
 ROW_RE = re.compile(r"^\d{4}-\d{2}-\d{2} · ")
 MAP_RE = re.compile(r"map:([A-Za-z0-9._-]+)")
@@ -109,8 +109,13 @@ def main(stdin_text=None) -> int:
     if not raw.strip():
         return 0
     try:
-        hook_input = json.loads(raw)
+        raw_payload = json.loads(raw)
     except json.JSONDecodeError:
+        return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
+    if not hook_io.should_run_stop(hook_input):
+        hook_io.emit_stop(harness)
         return 0
     try:
         cfg = capture.load_config()
@@ -119,12 +124,15 @@ def main(stdin_text=None) -> int:
         ok, _reason = capture.pregate(
             hook_input.get("transcript_path"), hook_input.get("cwd", ""), cfg)
         if not ok:
+            hook_io.emit_stop(harness)
             return 0
         ids = recalled_ids(hook_input.get("session_id"))
         if not ids:
+            hook_io.emit_stop(harness)
             return 0
         path = config.ledger_path()
         if not path.exists():
+            hook_io.emit_stop(harness)
             return 0
         text = path.read_text(encoding="utf-8")
         new, n = apply(text, ids, date.today().isoformat())
@@ -133,7 +141,9 @@ def main(stdin_text=None) -> int:
             tmp.write_text(new, encoding="utf-8")
             tmp.replace(path)          # atomic: never leave a half-written ledger
     except Exception:
+        hook_io.emit_stop(harness)
         return 0                        # usage accounting must never break exit
+    hook_io.emit_stop(harness)
     return 0
 
 

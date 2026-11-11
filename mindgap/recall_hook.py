@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import activity, capture, config, db
+from . import activity, capture, config, db, hook_io
 
 GENERIC_TOKENS = {"src", "repo", "repos", "project", "projects", "code",
                   "work", "home", "users", "tmp", "dev", "app", "lib"}
@@ -109,22 +109,27 @@ def main(stdin_text=None) -> int:
     if not raw.strip():
         return 0
     try:
-        hook_input = json.loads(raw)
+        raw_payload = json.loads(raw)
     except json.JSONDecodeError:
         return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
     cfg = capture.load_config()
     if not cfg["recall"].get("enabled"):
+        hook_io.emit_session_start("", harness)
         return 0
     if capture._dir_listed(hook_input.get("cwd", ""), cfg.get("denylist_dirs", [])):
+        hook_io.emit_session_start("", harness)
         return 0
     if not config.db_path().exists():
+        hook_io.emit_session_start("", harness)
         return 0
     try:
         digest = build_digest(hook_input, cfg)
     except Exception:
+        hook_io.emit_session_start("", harness)
         return 0  # recall is best-effort; never break session start
-    if digest:
-        print(digest)
+    hook_io.emit_session_start(digest, harness)
     return 0
 
 

@@ -14,26 +14,31 @@ PAPER_HOSTS = ("arxiv.org", "openreview.net", "aclanthology.org",
 
 
 def is_paper(tool_name, tool_input):
-    if tool_name == "WebFetch":
-        url = (tool_input.get("url") or "").lower()
+    if tool_name in ("WebFetch", "read_url_content"):
+        url = (tool_input.get("url") or tool_input.get("Url") or "").lower()
         return url.endswith(".pdf") or any(h in url for h in PAPER_HOSTS)
-    if tool_name == "Read":
-        return (tool_input.get("file_path") or "").lower().endswith(".pdf")
+    if tool_name in ("Read", "read_file", "view_file"):
+        path = (tool_input.get("file_path") or tool_input.get("Path") or tool_input.get("AbsolutePath") or "").lower()
+        return path.endswith(".pdf")
     return False
 
 
 def source(tool_name, tool_input):
-    if tool_name == "WebFetch":
-        return tool_input.get("url") or "a fetched URL"
-    return tool_input.get("file_path") or "a local file"
+    if tool_name in ("WebFetch", "read_url_content"):
+        return tool_input.get("url") or tool_input.get("Url") or "a fetched URL"
+    return tool_input.get("file_path") or tool_input.get("Path") or tool_input.get("AbsolutePath") or "a local file"
 
 
 def main():
     try:
         payload = json.load(sys.stdin)
-        tool_name = payload.get("tool_name")
-        tool_input = payload.get("tool_input") or {}
-        if is_paper(tool_name, tool_input):
+        is_agy = "toolCall" in payload or "conversationId" in payload
+        tc = payload.get("toolCall") if isinstance(payload.get("toolCall"), dict) else {}
+        tool_name = payload.get("tool_name") or tc.get("name")
+        tool_input = payload.get("tool_input") or tc.get("args") or {}
+        if is_agy:
+            print("{}")
+        elif is_paper(tool_name, tool_input):
             note = (
                 f"The item just read is a research paper ({source(tool_name, tool_input)}). "
                 "The paper-to-mindmap skill captures papers read for technical learning "

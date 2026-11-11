@@ -14,7 +14,7 @@ import json
 import re
 import sys
 
-from . import activity, capture, config, db
+from . import activity, capture, config, db, hook_io
 from .recall_hook import GENERIC_TOKENS, _line, tokens_from_cwd
 
 STOPWORDS = {
@@ -96,15 +96,19 @@ def rank(conn, prompt: str, cwd: str, limit: int) -> list:
 def main(stdin_text=None) -> int:
     raw = stdin_text if stdin_text is not None else sys.stdin.read()
     try:
-        hook_input = json.loads(raw) if raw.strip() else {}
+        raw_payload = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError:
         return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
     cfg = capture.load_config()
     rcfg = cfg["recall"]
     if not rcfg.get("enabled") or not rcfg.get("prompt", True):
+        hook_io.emit_prompt_recall("", harness)
         return 0
     cwd = hook_input.get("cwd", "")
     if capture._dir_listed(cwd, cfg.get("denylist_dirs", [])) or not config.db_path().exists():
+        hook_io.emit_prompt_recall("", harness)
         return 0
     try:
         conn = db.connect()
@@ -113,8 +117,10 @@ def main(stdin_text=None) -> int:
         finally:
             conn.close()
     except Exception:
+        hook_io.emit_prompt_recall("", harness)
         return 0   # best-effort; never block a prompt
     if not hits:
+        hook_io.emit_prompt_recall("", harness)
         return 0
     try:
         sid = hook_input.get("session_id") or ""
@@ -123,7 +129,8 @@ def main(stdin_text=None) -> int:
                         actor=f"prompt-recall:{sid}" if sid else "prompt-recall")
     except Exception:
         pass
-    print("\n".join([PREFIX, "Nodes matching the words of this prompt:", *[_line(n) for n in hits]]))
+    digest = "\n".join([PREFIX, "Nodes matching the words of this prompt:", *[_line(n) for n in hits]])
+    hook_io.emit_prompt_recall(digest, harness)
     return 0
 
 
