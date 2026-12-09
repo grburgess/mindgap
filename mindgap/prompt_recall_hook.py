@@ -64,7 +64,15 @@ def _fields(n: dict):
     """Stemmed words of title, tags and id: where a match means something. Body is
     left out on purpose, as in recall_hook: body hits on common words are noise."""
     split = lambda s: {_stem(w) for w in re.findall(r"[a-z0-9]+", (s or "").lower())}
-    return (split(n.get("title")), split(" ".join(n.get("tags") or [])), split(n["id"]))
+    # An id prefix or a tag that repeats the node's type (system-…, tag "system")
+    # names the kind of node, not its topic: "system" alone recalled every
+    # system-* node (2026-12-09).
+    kind = (n.get("type") or "").lower()
+    ident = re.findall(r"[a-z0-9]+", n["id"].lower())
+    if ident and ident[0] == kind:
+        ident = ident[1:]
+    tags = [t for t in (n.get("tags") or []) if t.lower() != kind]
+    return (split(n.get("title")), split(" ".join(tags)), split(" ".join(ident)))
 
 
 def rank(conn, prompt: str, cwd: str, limit: int) -> list:
