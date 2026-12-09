@@ -9,8 +9,8 @@ Turn what a session just taught you into graph nodes + edges, autonomously and
 reversibly. The full ingest protocol is **AGENTS.md** (binding); essentials below.
 
 ## When this fires
-- Automatically: the SessionEnd hook (`mindgap-capture-hook`) spawns a headless
-  subagent over the session transcript. It runs with `MINDGAP_CAPTURE=1`.
+- Automatically: the SessionEnd / Stop hook (`mindgap-capture-hook`) spawns a headless
+  subagent (`claude -p` or `agy -p`) over the session transcript. It runs with `MINDGAP_CAPTURE=1`.
 - Manually: invoke to capture the current session's learnings on demand.
 
 ## Step 1 — relevance gate (do this FIRST)

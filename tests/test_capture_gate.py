@@ -119,6 +119,37 @@ class GateTest(unittest.TestCase):
         os.utime(lp, (old, old))
         self.assertTrue(capture.acquire_lock(lp, ttl_s=300))   # stale -> reclaim
 
+    def test_antigravity_transcript_parses_user_and_planner_and_skips_recall(self):
+        lines = [
+            json.dumps({
+                "step_index": 0,
+                "source": "SYSTEM",
+                "type": "SYSTEM_MESSAGE",
+                "content": "## mindgap recall (auto, on by default)\n- roof-node [concept]: roof parcel",
+            }),
+            json.dumps({
+                "step_index": 1,
+                "source": "USER_EXPLICIT",
+                "type": "USER_INPUT",
+                "content": "Let us discuss the parcel boundary segmentation.",
+            }),
+            json.dumps({
+                "step_index": 2,
+                "source": "MODEL",
+                "type": "PLANNER_RESPONSE",
+                "content": "The roof model handles parcel edges.",
+                "tool_calls": [{"name": "run_command", "args": {"CommandLine": "echo ignored"}}],
+            }),
+        ]
+        text = capture.message_text("\n".join(lines))
+        self.assertIn("parcel boundary segmentation", text)
+        self.assertIn("The roof model handles parcel edges", text)
+        self.assertNotIn("mindgap recall", text)
+        self.assertNotIn("roof-node", text)
+        self.tx.write_text("\n".join(lines))
+        ok, why = capture.pregate(str(self.tx), self.tmp.name, cfg(), env={})
+        self.assertTrue(ok, why)
+
 
 if __name__ == "__main__":
     unittest.main()

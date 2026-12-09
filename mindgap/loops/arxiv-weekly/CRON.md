@@ -2,11 +2,17 @@
 
 The multi-agent search **within** a pass is fully automatic (the workflow). The weekly *cadence* needs an OS scheduler — in-session crons die when Claude exits. Two options; launchd is preferred on macOS.
 
-The trigger is always the same one line — headless Claude Code, from the repo, with the loop's resume prompt:
+The trigger is always the same one line — headless Claude Code (`claude -p`) or Antigravity (`agy -p`), from the repo, with the loop's resume prompt:
 
 ```bash
+# Claude Code:
 cd <YOUR_PROJECT_DIR> && \
   claude -p "continue the {{NAME}} loop" --dangerously-skip-permissions >> \
+  self-learning-loop/{{NAME}}/cron.log 2>&1
+
+# Antigravity (agy CLI):
+cd <YOUR_PROJECT_DIR> && \
+  agy -p "continue the {{NAME}} loop" --dangerously-skip-permissions >> \
   self-learning-loop/{{NAME}}/cron.log 2>&1
 ```
 

@@ -30,10 +30,10 @@ bump its `used:`/`last:` instead of appending a near-duplicate.
 
 ## Verify on promotion
 
-Verification cost scales with reach. Only candidates bound for `CLAUDE.md`,
+Verification cost scales with reach. Only candidates bound for `CLAUDE.md` (or `AGENTS.md` / `GEMINI.md`),
 `global-learnings.md`, or a skill are re-verified.
 
-- One independent verifier subagent per candidate, `model:'opus'`.
+- One independent verifier subagent per candidate (`model:'opus'` on Claude Code; `Model: "pro"`, `TypeName: "research"` on Antigravity `invoke_subagent`).
 - The fact AND the check procedure are **inlined**. The verifier never
   receives loop reasoning, chat, or file paths to go read.
 - Verdict schema: `HOLDS` | `STALE` | `UNPROVABLE`, plus one evidence line.
@@ -83,10 +83,10 @@ See .claude/PROJECT-LEARNINGS.md for the full ledger.
 | mindgap nodes/edges | auto |
 | `global-learnings.md` tier-1 rows | auto (dedup first; a row step 2 wrote this session is a phase-4 candidate, not a dedup hit) |
 | mechanical fixes (`dead-map`, `stuck`) | auto — a `stuck` reset only when STATE mtime >24h AND `Last session` is not today; a `dead-map` id is never synthesised (`references/audit-checks.md` § Auto-fix boundary) |
-| project `CLAUDE.md` | **gated — show diff, wait** |
+| project `CLAUDE.md` (or `AGENTS.md` / `GEMINI.md`) | **gated — show diff, wait** |
 | `~/.claude/skills/**` | **gated** |
 | `mindgap-plugin/skills/**` | **gated** |
-| `<project>/.claude/skills/**` | **gated** |
+| `<project>/.claude/skills/**` / `<project>/.agents/skills/**` | **gated** |
 | any retire / delete, anywhere | **gated — show list, wait** |
 
 **A gate never blocks a session.** This skill is invoked from `loop-system`

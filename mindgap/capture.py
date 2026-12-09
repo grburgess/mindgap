@@ -22,6 +22,10 @@ DEFAULTS = {
                 "max_nodes_per_session": 15, "default_confidence": 0.6},
     "recall": {"enabled": True, "max_nodes": 12, "max_global": 5, "prompt": True, "max_prompt": 6},
     "lint": {"stale_days": 60, "stale_below_confidence": 0.7},
+    # M2: after a capture child exits, the capture supervisor runs the supersede
+    # judge (supersede.judge) — never inside the SessionEnd hook process.
+    "supersede": {"after_capture": True, "model": "sonnet", "timeout_s": 300,
+                  "batch_pairs": 25},
 }
 
 
@@ -73,16 +77,26 @@ def keyword_hits(text: str, keywords) -> bool:
 
 
 def message_text(jsonl: str) -> str:
-    """User + assistant prose from a transcript JSONL. Skips hook attachments,
-    tool calls/results and meta records, which carry our own recall output."""
+    """User + assistant prose from a Claude Code or Antigravity transcript JSONL.
+    Skips hook attachments, tool calls/results and meta records, which carry our
+    own recall output."""
     out = []
     for line in jsonl.splitlines():
         try:
             rec = json.loads(line)
         except json.JSONDecodeError:
             continue
-        if not isinstance(rec, dict) or rec.get("type") not in ("user", "assistant") \
-                or rec.get("isMeta"):
+        if not isinstance(rec, dict) or rec.get("isMeta"):
+            continue
+        rtype = rec.get("type")
+        # Antigravity transcript.jsonl format: USER_INPUT and PLANNER_RESPONSE steps
+        if rtype in ("USER_INPUT", "PLANNER_RESPONSE"):
+            content = rec.get("content")
+            if isinstance(content, str) and not content.lstrip().startswith("## mindgap recall (auto,"):
+                out.append(content)
+            continue
+        # Claude Code transcript format: user and assistant records
+        if rtype not in ("user", "assistant"):
             continue
         content = (rec.get("message") or {}).get("content")
         if isinstance(content, str):

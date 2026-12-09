@@ -40,17 +40,17 @@ The verifier receives ONLY: the artifact + sections 2–3 of this file.
 
 ## 6 · Model routing
 Ceiling (auto-detected at INIT, not asked): {{session model}}
-Alias ladder: haiku < sonnet < opus < fable
+Alias ladder: {{haiku < sonnet < opus < fable (Claude Code) | flash_lite < flash < pro (Antigravity)}}
 Classifier-block sibling: {{opus if ceiling is fable, else none — surface to user}}
-Advisor: {{fable-subagent if ceiling < fable and the alias spawns, else none}} — checkpoints: plan gate, repeat failure, done gate (references/advisor-protocol.md)
+Advisor: {{fable-subagent (or pro-subagent on Antigravity) if ceiling < top tier and the alias spawns, else none}} — checkpoints: plan gate, repeat failure, done gate (references/advisor-protocol.md)
 
 Router — orchestrator tags each work item (difficulty + task class):
 | Tag    | Tier | Effort |
 |--------|------|--------|
-| hard   | ceiling (omit model → inherit session model) | high |
-| normal | one tier below ceiling (clamp at haiku) | medium |
-| bulk   | cheapest fast tier (haiku; sonnet if the class needs it) | low |
-| check  | cheapest-that-can-judge (sonnet; haiku for mechanical checks); ceiling for hard rubrics | medium (high for hard rubrics) |
+| hard   | ceiling (omit model / `inherit` → inherit session model) | high |
+| normal | one tier below ceiling (sonnet / flash; clamp at cheapest) | medium |
+| bulk   | cheapest fast tier (haiku / flash_lite; sonnet / flash if the class needs it) | low |
+| check  | cheapest-that-can-judge (sonnet / flash; haiku / flash_lite for mechanical checks); ceiling for hard rubrics | medium (high for hard rubrics) |
 
 Seeded task classes: {{kebab labels derived from §2 done-criteria}}
 Learned promotions override the table above — see STATE.md § Routing overrides.

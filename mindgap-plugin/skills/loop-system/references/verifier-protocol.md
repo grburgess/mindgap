@@ -79,8 +79,4 @@ any hint of what answer is hoped for.
 
 ## Routing
 
-Verifier tier: cheapest-that-can-judge — sonnet/medium by default, haiku/low for mechanical checks (cheap,
-independent context); bump toward the ceiling when the rubric needs
-deep domain judgment. Never make the verifier weaker than the rubric
-requires — a verifier that can't evaluate the criteria returns false
-PASSes, which poison `Verified facts`.
+Verifier tier: cheapest-that-can-judge — `sonnet`/medium (`flash` on Antigravity) by default, `haiku`/low (`flash_lite` on Antigravity) for mechanical checks (cheap, independent context); bump toward the ceiling (`inherit` / `pro` / `opus`) when the rubric needs deep domain judgment. On Antigravity, invoke the verifier via a read-only subagent (`TypeName: "research"`, or `define_subagent` with `EnableWriteTools: false`). Never make the verifier weaker than the rubric requires — a verifier that can't evaluate the criteria returns false PASSes, which poison `Verified facts`.

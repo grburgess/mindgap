@@ -58,8 +58,13 @@ def start(skill, title, run_id=None) -> str:
     d = _dir(run_id, must_exist=False)
     d.mkdir(parents=True, exist_ok=True)
     # session: lets a hook route to the run THIS session started, never a concurrent one's
+    session_id = (
+        os.environ.get("MINDGAP_SESSION_ID")
+        or os.environ.get("CLAUDE_CODE_SESSION_ID")
+        or os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    )
     view = {"id": run_id, "skill": skill, "title": title, "created": _now_ms(), "workflows": [],
-            "session": os.environ.get("CLAUDE_CODE_SESSION_ID")}
+            "session": session_id}
     (d / "view.json").write_text(json.dumps(view, indent=2), encoding="utf-8")
     emit(run_id, "run.start", {"skill": skill, "title": title})
     return run_id

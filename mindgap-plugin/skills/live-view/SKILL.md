@@ -29,13 +29,13 @@ page reads per-agent progress **passively** from the Workflow's transcript dir o
 ```bash
 curl -sf localhost:8765/api/runs >/dev/null || echo "need server"
 ```
-- `need server` + port free → start `mindgap serve --no-open` in the background (Bash
-  `run_in_background`). Port 8765 held by a server WITHOUT `/api/runs` = an old process →
+- `need server` + port free → start `mindgap serve --no-open` in the background (Claude Code: Bash `run_in_background`; Antigravity: `run_command` with `IsDaemon: true`). Port 8765 held by a server WITHOUT `/api/runs` = an old process →
   don't kill it; serve on `--port 8777` and use that port in the URL.
 - `mindgap run start --skill <skill> --title "<what is being decided>" [--port N]`
   → prints the run id + URL. **Give the user the URL in your next message.**
-- Arm the back-channel: **Bash with `run_in_background: true`** running
-  `mindgap run inbox <run-id> --once`. It blocks silently until the page posts, prints
+  With `MINDGAP_BROWSER=iterm` it also opens the page in an iTerm2 split pane beside
+  this session — still give the URL.
+- Arm the back-channel: run `mindgap run inbox <run-id> --once` in the background (Claude Code: Bash with `run_in_background: true`; Antigravity: `run_command` with `WaitMsBeforeAsync: 500`, `IsDaemon: false`). It blocks silently until the page posts, prints
   that burst (one JSON message per line) and exits — you are notified exactly then, never
   on a timer. Reply to EVERY line, then **re-arm the same command** at once. It resumes
   from a saved cursor, so anything posted while it was down arrives on re-arm, each
@@ -44,7 +44,7 @@ curl -sf localhost:8765/api/runs >/dev/null || echo "need server"
 
 **2 · Bespoke panels** (optional; worth it when the task has a natural matrix/graph the
 court doesn't show — claims × lenses, criteria gauges, advocate positions)
-Spawn ONE `Agent` (`model: 'opus'`) with `references/panel-api.md` inlined, a trimmed
+Spawn ONE subagent (Claude Code: `Agent` with `model: 'opus'`; Antigravity: `invoke_subagent` with `TypeName: "self"`, `Model: "pro"`) with `references/panel-api.md` inlined, a trimmed
 real state sample (`curl -s localhost:<port>/api/runs/<id>/events`), and a one-paragraph
 brief. It RETURNS code; you write it to `~/.mindgap/runs/<id>/panels/<name>.js`. The
 page loads panels on (re)load — tell the user to refresh. Reuse a panel from
@@ -63,9 +63,9 @@ page loads panels on (re)load — tell the user to refresh. Reuse a panel from
 | go / no-go | `decision` | `value` ∈ go·no-go·hold, `rationale` |
 | kill fork, dissent, open checks | `note` (subject kill-fork · dissent · open-check) | `text`, `ref` |
 | loop criteria / progress | `status` | `text`, criteria fields |
-| AskUserQuestion | **automatic** — the `mindgap-askuser-hook` (registered by `mindgap install`) mirrors `question.ask` at ask time and `question.answer` at answer time into this session's newest open run | only if the hook is absent: emit both by hand (`text`, `options` / `ref`, `text`) |
+| `AskUserQuestion` / `ask_question` | **automatic** — the `mindgap-askuser-hook` (registered by `mindgap install`) mirrors `question.ask` at ask time and `question.answer` at answer time into this session's newest open run | only if the hook is absent: emit both by hand (`text`, `options` / `ref`, `text`) |
 | files produced | `artifact` | `kind`, `path` |
-| Task-tool subagent starts / returns (no Workflow to bind) | `agent.start` **with `--phase`** / `agent.done` — one done per start, verifiers included | `id`, `label`, `model` / `id`, `verdict`, `headline` |
+| `Task` / `invoke_subagent` subagent starts / returns (no Workflow to bind) | `agent.start` **with `--phase`** / `agent.done` — one done per start, verifiers included | `id`, `label`, `model` / `id`, `verdict`, `headline` |
 
 **Per-skill mapping.** idea-court: claims = ideas/claims, labels `<lens>:<claimId>`, panel
 `verdict-matrix.js`. loop-system: claims = GOAL §2 criteria `C<n>`, phases

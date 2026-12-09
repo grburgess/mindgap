@@ -54,6 +54,11 @@ then the `uv tool install` above, then `mindgap install` to repoint the Claude C
     ./install.sh        # self-locating: PATH + ~/.mindgap + seed
     mindgap serve
 
+**Optional, iTerm2 users:** to open the UI and live views in iTerm2's built-in browser instead of
+your system browser, add `export MINDGAP_BROWSER=iterm` (optionally `MINDGAP_ITERM_SPLIT=horizontal`)
+to `~/.zshenv`, then start Claude Code from a **new** terminal tab. Off by default — see
+[Open in iTerm2's built-in browser](#open-in-iterm2s-built-in-browser).
+
 ### Claude Code plugin (skills + MCP)
     /plugin marketplace add grburgess/mindgap
     /plugin install mindgap
@@ -62,7 +67,17 @@ Register the MCP at **user scope** so every Claude Code session, in any director
 
     claude mcp add -s user mindgap mindgap-mcp   # global; needs mindgap-mcp on PATH
 
-`-s user` is what makes it global (the default scope is local/current-dir only). The launcher self-locates and the DB lives in `~/.mindgap`, so it runs from anywhere. A source checkout also ships a project-scoped `.mcp.json` → `./bin/mindgap-mcp`, active only inside this repo.
+`-s user` is what makes it global (the default scope is local/current-dir only). The launcher self-locates and the DB lives in `~/.mindgap`, so it runs from anywhere. The repo ships no project `.mcp.json`, so a session inside it sees one mindgap server, not two; to try unreleased server code, register `./bin/mindgap-mcp` temporarily.
+
+### Antigravity (skills + hooks + MCP)
+`mindgap` works natively with Google Antigravity (`agy` CLI, Antigravity IDE, and Antigravity 2.0):
+
+- **Global install (recommended):** running `mindgap install` (or `./install.sh`) automatically configures `~/.gemini/config/hooks.json`, `~/.gemini/config/mcp_config.json`, and `~/.gemini/config/skills.json` when `~/.gemini/` is present (pass `--enable-capture` to also wire `mindgap-capture-hook` on `Stop`).
+- **Native plugin install:** `mindgap-plugin/` ships a native Antigravity plugin (`plugin.json`, `mcp_config.json`, `hooks.json`, `rules/AGENTS.md`, and all 12 skills):
+      agy plugin validate ./mindgap-plugin
+      agy plugin install ./mindgap-plugin
+      agy mcp add mindgap mindgap-mcp
+- **Source checkout:** `.agents/skills.json` and `.agents/hooks.json` in this repo automatically expose all 12 skills and lifecycle hooks when working inside the checkout.
 
 ### OpenCode (skills + MCP)
 The repo ships `.opencode/opencode.json` — it registers the `mindgap` MCP server
@@ -175,6 +190,19 @@ mindgap serve [--port 8765] [--no-open]
 
 The UI is vanilla JS with no build step, drawing `force-graph`/`3d-force-graph`, `d3`, `marked`, and `dompurify` from CDNs. Community detection and hull geometry live in `web/cluster.js`; the 3D topic glow (nebula orbs + orb-hover labels) and the twinkling parallax star field live in `web/glow3d.js` and `web/starfield.js`, which build sprites/points in the live Three.js scene using a version-pinned `three` ESM import (`esm.sh/three@0.179`) exposed as a global.
 
+### Open in iTerm2's built-in browser
+
+**Off by default** — without the variable, `serve` opens your system browser and `run start` just prints the URL. To keep the UI and live views out of your normal browser instead: with iTerm2 ≥ 3.6 and its Browser Plugin installed, set
+
+```bash
+export MINDGAP_BROWSER=iterm   # e.g. in ~/.zshrc
+```
+
+- `mindgap serve` opens the UI in a **new iTerm2 browser window** (instead of the system browser).
+- `mindgap run start` (what the live-view skills call) opens the run page in a **split pane beside the Claude Code session** that started it, then hands focus back to your prompt. The split is vertical (side by side); `MINDGAP_ITERM_SPLIT=horizontal` stacks it below instead. Outside iTerm2 (no `$ITERM_SESSION_ID`) it falls back to a new iTerm2 window.
+
+It works by writing a dynamic profile (`~/Library/Application Support/iTerm2/DynamicProfiles/mindgap.json`, Profile Type = Web Browser) and opening it via AppleScript; the first run may ask to let your terminal control iTerm2. iTerm2's browser keeps its own cookies/history, apart from Safari/Chrome.
+
 ## A tour of the UI
 
 **Topic clusters (2D).** Color nodes by community, then flip on **Topic repulsion** — a cohesion force pulls each topic into its own region.
@@ -220,7 +248,7 @@ mindgap itself never requires cargo.
 
 ## MCP server
 
-For agents, `mindgap/mcp.py` exposes the graph as an [MCP](https://modelcontextprotocol.io) server over stdio — stdlib-only (newline-delimited JSON-RPC 2.0, no pip deps). For **all sessions everywhere**, register it globally at user scope: `claude mcp add -s user mindgap mindgap-mcp` (needs `mindgap-mcp` on PATH; the launcher self-locates and the DB lives in `~/.mindgap`, so it works from any directory). A source checkout also ships a project-scoped [`.mcp.json`](.mcp.json) → `./bin/mindgap-mcp`, active only inside the repo.
+For agents, `mindgap/mcp.py` exposes the graph as an [MCP](https://modelcontextprotocol.io) server over stdio — stdlib-only (newline-delimited JSON-RPC 2.0, no pip deps). For **all sessions everywhere**, register it globally at user scope: `claude mcp add -s user mindgap mindgap-mcp` (needs `mindgap-mcp` on PATH; the launcher self-locates and the DB lives in `~/.mindgap`, so it works from any directory). The repo ships no project `.mcp.json`, so a session inside it sees one mindgap server, not two; to try unreleased server code, register `./bin/mindgap-mcp` temporarily.
 
 Ten tools wrap the same `db` layer as the CLI: `mindgap_ingest` (batch write), `mindgap_add_node`, `mindgap_link`, `mindgap_unlink`, `mindgap_get_node`, `mindgap_find`, `mindgap_context`, `mindgap_stats`, `mindgap_export`, `mindgap_remove_node`. Unlike the raw CLI, the write tools validate at the call boundary — `mindgap_ingest` rejects the whole payload (no partial commit) if any edge endpoint isn't in the DB or the payload, `mindgap_link` refuses to auto-stub a missing endpoint, `created_by` is required, and writes return the persisted rows so a caller can't claim a write that didn't land.
 
@@ -230,14 +258,16 @@ The graph is designed to be fed by recurring autonomous sessions that scan Confl
 
 ## Recall hooks (on by default)
 
-`mindgap install` registers two read-only Claude Code hooks in `~/.claude/settings.json`
+`mindgap install` registers two read-only recall hooks in `~/.claude/settings.json` (for Claude Code)
+and `~/.gemini/config/hooks.json` (for Antigravity)
 (idempotent; an existing entry for the same script is kept; the file is backed up once to
-`settings.json.bak`; skip with `--no-hooks`):
+`.bak`; skip with `--no-hooks`):
 
 - **SessionStart** → `bin/mindgap-recall-hook`: nodes matching the folder name, plus the newest
-  cross-project `global-learning` rows.
-- **UserPromptSubmit** → `bin/mindgap-prompt-recall-hook`: nodes matching the *words of the
-  prompt* (stemmed, title/tags/id, always at least two matching words, decisions and gotchas weighted up), up to 6.
+  cross-project `global-learning` rows (injected as a `systemMessage` on Antigravity or plain text on Claude Code).
+- **UserPromptSubmit** (Claude Code) / **PreInvocation** (Antigravity) → `bin/mindgap-prompt-recall-hook`: nodes matching the *words of the
+  prompt* (stemmed, title/tags/id, always at least two matching words, decisions and gotchas weighted up), up to 6
+  (injected as an `ephemeralMessage` on Antigravity or plain text on Claude Code).
   Session-start recall is newest-first, so in a busy project an old closed decision never makes
   the cut; this one ranks by the question.
 

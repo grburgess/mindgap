@@ -28,7 +28,10 @@ class CaptureHookTest(unittest.TestCase):
             "enabled": True, "domain": {"description": "roof models.", "keywords": ["roof"]},
             "min_transcript_bytes": 5,
             "capture": {"model": "claude-haiku-4-5", "timeout_s": 60,
-                        "default_confidence": 0.6}}))
+                        "default_confidence": 0.6},
+            # post-capture judge is covered by test_supersede; off here so the
+            # supervisor exits with the capture child (no tearDown race).
+            "supersede": {"after_capture": False}}))
         self.tx = Path(self.tmp.name) / "t.jsonl"
         self.tx.write_text(self._jsonl("talking about roof segmentation") * 5)
         self.env = dict(os.environ, PYTHONPATH=REPO,
@@ -53,6 +56,9 @@ class CaptureHookTest(unittest.TestCase):
         return p.read_text() if p.exists() else ""
 
     def tearDown(self):
+        # detached supervisor writes capture.log/-child.log, THEN releases the lock;
+        # rmtree while it still writes -> "Directory not empty: 'home'" (flake)
+        self._wait(lambda: not (self.home / "capture.lock").exists(), 10)
         self.tmp.cleanup()
 
     def _run(self, hook_input):
@@ -93,6 +99,8 @@ class CaptureHookTest(unittest.TestCase):
             for tool in ("mindgap_context", "mindgap_find", "mindgap_ingest"):
                 self.assertIn(srv + tool, argv)
         self.assertNotIn("delete the lock", " ".join(argv))
+        # let the detached child finish writing before tearDown removes its dir
+        self.assertTrue(self._wait(lambda: "session=S exit=" in self._log()), self._log())
 
     def test_lock_released_when_child_exits(self):
         self._run({"transcript_path": str(self.tx), "cwd": "/tmp/r", "session_id": "S2"})
@@ -109,7 +117,7 @@ class CaptureHookTest(unittest.TestCase):
         self._run({"transcript_path": str(self.tx), "cwd": "/tmp/r", "session_id": "S3"})
         self.assertTrue(self._wait(lambda: "session=S3 exit=timeout" in self._log(), 8),
                         self._log())
-        self.assertFalse((self.home / "capture.lock").exists())
+        self.assertTrue(self._wait(lambda: not (self.home / "capture.lock").exists()))
 
     def test_skip_reason_is_logged(self):
         self.tx.write_text(self._jsonl("nothing relevant here") * 5)
@@ -143,6 +151,42 @@ class CaptureHookTest(unittest.TestCase):
             [sys.executable, "-m", "mindgap.capture_hook"],
             input="", capture_output=True, text=True, env=self.env, timeout=15)
         self.assertEqual(proc.returncode, 0)
+
+    def test_antigravity_stop_not_fully_idle_skips(self):
+        proc, _ = self._run({
+            "conversationId": "conv-1",
+            "transcriptPath": str(self.tx),
+            "workspacePaths": ["/tmp/myrepo"],
+            "hookEventName": "Stop",
+            "fullyIdle": False,
+            "stopReason": "END_TURN",
+        })
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(json.loads(proc.stdout), {})
+        self.assertFalse(self._wait_marker(True, timeout=1.0))
+
+    def test_antigravity_stop_fully_idle_prefers_agy_runner(self):
+        agy_marker = Path(self.tmp.name) / "agy_called.txt"
+        fake_agy = self.bin / "agy"
+        fake_agy.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + f"'{agy_marker}'\n"
+                            "echo fake-agy-out\n")
+        fake_agy.chmod(0o755)
+        proc, _ = self._run({
+            "conversationId": "conv-2",
+            "transcriptPath": str(self.tx),
+            "workspacePaths": ["/tmp/myrepo"],
+            "hookEventName": "Stop",
+            "fullyIdle": True,
+            "stopReason": "END_TURN",
+        })
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(json.loads(proc.stdout), {})
+        self.assertTrue(self._wait(lambda: agy_marker.exists()))
+        argv = agy_marker.read_text()
+        self.assertIn("-p", argv)
+        self.assertIn("--dangerously-skip-permissions", argv)
+        self.assertIn(str(self.tx), argv)
+        self.assertTrue(self._wait(lambda: "session=conv-2 exit=0" in self._log()), self._log())
 
 
 if __name__ == "__main__":
