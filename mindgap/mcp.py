@@ -322,8 +322,28 @@ def tool_context(conn, args):
             "ids": [n["id"] for n in nodes]}
 
 
-def tool_stats(conn, args):
-    return db.stats(conn)
+SQL_MAX_ROWS = 200
+
+
+def tool_sql(conn, args):
+    """Read-only SQL over the graph (tables nodes, edges). PRAGMA query_only makes
+    SQLite itself refuse any write; one statement per call."""
+    q = (args.get("query") or "").strip().rstrip(";")
+    if not q:
+        raise ToolError("query is required")
+    limit = int(args.get("limit") or SQL_MAX_ROWS)
+    limit = max(1, min(limit, 1000))
+    conn.execute("PRAGMA query_only = ON")
+    try:
+        cur = conn.execute(q)
+        rows = cur.fetchmany(limit + 1)
+    except Exception as e:
+        raise ToolError(f"sql refused: {e}")
+    finally:
+        conn.execute("PRAGMA query_only = OFF")
+    cols = [d[0] for d in (cur.description or [])]
+    return {"columns": cols, "rows": [list(r) for r in rows[:limit]],
+            "truncated": len(rows) > limit}
 
 
 def tool_export(conn, args):
@@ -493,10 +513,15 @@ TOOLS = [
         ),
     },
     {
-        "name": "mindgap_stats",
-        "description": "Graph counts: {nodes, edges, by_type, by_rel}.",
-        "handler": tool_stats,
-        "inputSchema": _schema({}),
+        "name": "mindgap_sql",
+        "description": "Read-only SQL (SQLite) over the graph, one statement per call. "
+                       "Tables: nodes(id, title, type, body, tags JSON, urls JSON, confidence, "
+                       "created_by, created_at, updated_at) and edges(src, dst, rel, weight, "
+                       "created_by, created_at); use json_each() on tags/urls. Use it for what "
+                       "find cannot express (negation, counts, joins). Writes are refused; "
+                       "returns {columns, rows, truncated}, at most `limit` rows (default 200).",
+        "handler": tool_sql,
+        "inputSchema": _schema({"query": _STR, "limit": _NUM}, required=["query"]),
     },
     {
         "name": "mindgap_export",

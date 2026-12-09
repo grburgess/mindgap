@@ -19,9 +19,8 @@ Two interfaces, same db: the **CLI** (above) and the **MCP server** (`python3 -m
 - Edge `rel`: `relates_to | defines | implements | depends_on | cites | part_of | mentions | assigned_to | reported_by | resolved_by | supersedes`
 - Todo status: a todo is **open** unless tagged `status:done` or `status:dropped`
   (both terminal). `status:doing` is open, and so is a todo with no `status:*` tag
-  (some carry `open-action` instead). Since the rule is an absence, apply it as one wherever you can read the tag list yourself. `find` matches tag tokens and cannot negate,
-  so the `todo-mindmap` skill asks for `status:open`, then `status:doing` — which
-  misses a todo tagged neither. **Closing** one: strip every `status:*` tag, add
+  (some carry `open-action` instead). Since the rule is an absence, apply it as one wherever you can read the tag list yourself. `find` matches tag tokens and cannot negate;
+  `mindgap_sql` can, and the `todo-mindmap` skill uses it for the exact open set. **Closing** one: strip every `status:*` tag, add
   `status:done` (or `status:dropped`), bump `updated_at`. Timestamps are UTC at
   second resolution with a `+00:00` offset
   (`datetime.now(timezone.utc).isoformat(timespec="seconds")`), never `Z`.
