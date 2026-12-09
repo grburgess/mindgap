@@ -131,6 +131,16 @@ classifier-block with no §6 sibling, a subagent null-twice, repeated
 maker thrash, or an advisor STOP. A halt writes `halt reason` in STATE § Auto mode and
 schedules NO wakeup. Auto-continuation keys ONLY on GOAL §2 criteria + §4 ceiling.
 
+**Director picks: open a pick page, every time (not optional).** Whenever a loop halts or asks for the director's pick
+among generated candidates (stills, clips, looks, variants, shrine/crab designs), do NOT ask in chat or leave a
+folder to browse. Build a selectable web page and publish it with the Artifact tool (capability `db`; the
+`artifact-capabilities` skill has the call shapes): every candidate as a labelled card (stills as images, clips as
+looping muted `<video>` published through `files`, the measured scores beside each), click to select (multi-select with
+a role per pick when a combination makes sense), a notes box, and a Save button that writes one doc under
+`choices/<name>`. Give the URL in the halt message. After "saved", read the pick back with `ArtifactData` (get
+`choices/<name>`); the pick and the director's note are the decision. Record both in STATE and act on the note too.
+Also reveal the contact sheet in Finder. Missing this cost the director a reminder (crab-shrine-film 2026-12-05).
+
 **Live view (default-on; skip on "no live view").** At session start invoke
 `mindgap:live-view`: `run start --skill loop-system --title "<loop> · session <N>"`, give
 the user the URL, arm the inbox watcher (`run inbox --once` in background), install
