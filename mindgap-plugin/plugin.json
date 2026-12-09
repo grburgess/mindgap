@@ -1,0 +1,7 @@
+{
+  "name": "mindgap",
+  "version": "0.3.2",
+  "description": "Local org-roam-style knowledge graph (SQLite) with paper-ingest + loop skills and an MCP server",
+  "author": { "name": "J. Michael Burgess" },
+  "repository": "https://github.com/grburgess/mindgap"
+}
