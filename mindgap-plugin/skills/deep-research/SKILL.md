@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: Use for research-shaped asks — "plan research into X", "should we investigate X", "what's the right approach to study/compare/evaluate X", "deep dive on X", or explicit "use deep research" — to produce a GROUNDED research plan: second-brain retrieval + graph mining surface what is known and where the gaps are, the brainstorming dialogue refines direction with evidence-cited questions, and the output is a research-plan doc with measurable done-criteria, registered in the graph, with an optional loop-system handoff. Do NOT use for build-shaped asks ("build X", "add feature Y") — plain brainstorming owns those and may escalate here mid-flight when an ask proves research-shaped. NEVER inside a loop-system session.
+description: Use for research-shaped asks — "plan research into X", "should we investigate X", "what's the right approach to study/compare/evaluate X", "deep dive on X", or explicit "use deep research" — to produce a GROUNDED research plan: second-brain retrieval + graph mining surface what is known and where the gaps are, the brainstorming dialogue refines direction with evidence-cited questions, and the output is a research-plan doc with measurable done-criteria, registered in the graph, with an optional loop-system handoff. Not for build-shaped asks ("build X", "add feature Y") — plain brainstorming owns those and may escalate here mid-flight when an ask proves research-shaped. Not inside a loop-system session — loops own their own memory protocol.
 ---
 
 # deep-research

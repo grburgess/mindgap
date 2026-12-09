@@ -1,6 +1,6 @@
 ---
 name: live-view
-description: Use whenever a multi-agent or multi-stage skill runs — idea-court (verify fan-outs, debates), loop-system sessions, deep-research, cv-research, arxiv-explainer, any Workflow with makers/verifiers/judges — to give the user a LIVE local web page of the run (agents by phase, verdicts as they land, rulings, go/no-go, questions both ways) that they can interact with mid-run, and a frozen report.html at the end. Default-on for those skills; skip only when the user says "no live view" / `--no-live`.
+description: Use when a multi-agent or multi-stage skill runs — idea-court (verify fan-outs, debates), loop-system sessions, deep-research, cv-research, arxiv-explainer, any Workflow with makers/verifiers/judges — to give the user a LIVE local web page of the run (agents by phase, verdicts as they land, rulings, go/no-go, questions both ways) that they can interact with mid-run, and a frozen report.html at the end. Those skills start it by default; skip it when the user says "no live view" / `--no-live`.
 ---
 
 # live-view
