@@ -131,9 +131,9 @@ classifier-block with no §6 sibling, a subagent null-twice, repeated
 maker thrash, or an advisor STOP. A halt writes `halt reason` in STATE § Auto mode and
 schedules NO wakeup. Auto-continuation keys ONLY on GOAL §2 criteria + §4 ceiling.
 
-**Director picks: open a pick page, every time (not optional).** Whenever a loop halts or asks for the director's pick
-among generated candidates (stills, clips, looks, variants, shrine/crab designs), do NOT ask in chat or leave a
-folder to browse. Build a selectable web page and publish it with the Artifact tool (capability `db`; the
+**Director picks go through a pick page.** When a loop halts or asks for the director's pick among generated
+candidates (stills, clips, looks, variants, shrine/crab designs), the director chooses on a page rather than in chat
+or by browsing a folder, because a page shows the candidates side by side and records the pick. Build a selectable web page and publish it with the Artifact tool (capability `db`; the
 `artifact-capabilities` skill has the call shapes): every candidate as a labelled card (stills as images, clips as
 looping muted `<video>` published through `files`, the measured scores beside each), click to select (multi-select with
 a role per pick when a combination makes sense), a notes box, and a Save button that writes one doc under
