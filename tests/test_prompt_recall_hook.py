@@ -147,6 +147,23 @@ class PromptRecallHookTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("gl-character-takes", proc.stdout)
 
+    def test_id_type_prefix_is_not_a_topic_word(self):
+        # 2026-12-09: "make sure the new system is installed" recalled
+        # system-ha-lcars-ui on "system" (its type, repeated as the id prefix)
+        # plus "installed" in its title
+        conn = db.connect(self.home / "mindgap.db")
+        db.upsert_node(conn, {"id": "system-ha-lcars-ui", "title": "LCARS UI layer (installed 2026-08-03)",
+                              "type": "system", "tags": ["home-assistant", "system"], "body": "x"})
+        db.upsert_node(conn, {"id": "concept-install-system-design", "title": "Install system design",
+                              "type": "concept", "tags": [], "body": "x"})
+        conn.close()
+        proc = self._run({"cwd": "/tmp/elsewhere", "session_id": "S1",
+                          "prompt": "make sure the new system is installed"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("system-ha-lcars-ui", proc.stdout)
+        # positive control: "system" in a TITLE still counts
+        self.assertIn("concept-install-system-design", proc.stdout)
+
     def test_antigravity_pre_invocation_emits_ephemeral_message(self):
         proc = self._run({
             "conversationId": "conv-99",

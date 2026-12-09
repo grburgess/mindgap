@@ -52,6 +52,7 @@ prune/promote. Nothing here is ever a pass/fail gate on a loop.
 
 ## 8 Ideation
 <!-- mindmap frontier, cross-loop convergence, candidate next loops -->
+- 2026-12-09 idea court on PR #23 (unhobbling prompt edits) → `decision-pr23-unhobble-court`: merge C1–C3 with fixes, keep the advisor done gate on `complete`. Queue: `todo-pr23-apply-court-fixes` → `todo-log-advisor-done-gate-outcomes`.
 
 ## 9 Run log
 <!-- <YYYY-MM-DD> · loops:<n> · flags:<n> · promoted:<n> · gated:<n> ·

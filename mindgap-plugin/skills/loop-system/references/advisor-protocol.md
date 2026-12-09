@@ -59,7 +59,11 @@ CHANGES: <≤3 concrete changes; empty on PROCEED>
   write the reasons to STATE Open failures; the user decides.
 
 Log every call, one line:
-`<session>.<iter> · <checkpoint> · <VERDICT> · <one-line gist> · <action taken>`
+`<session>.<iter> · <checkpoint> · <VERDICT> · <one-line gist> · <action taken> · changed: yes|no`
+
+`changed` says whether the advisor's verdict altered what was written or done (e.g. a done gate that
+turned `complete` into another iteration). Done-gate lines are the catch-rate record that decides
+whether the gate before `complete` keeps paying for itself (mindgap node `decision-pr23-unhobble-court`).
 
 - loop-system → STATE.md `## Advisor log`
 - meta-trainer → `ADVISOR-LOG.md` beside STATE.md (STATE.md is a render

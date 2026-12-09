@@ -1,0 +1,38 @@
+{
+  "mindgap": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "../bin/mindgap-recall-hook"
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "../bin/mindgap-prompt-recall-hook"
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "ask_question|mcp_mindgap_.*|mcp__mindgap__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "../bin/mindgap-askuser-hook"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "ask_question",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "../bin/mindgap-askuser-hook --post"
+          }
+        ]
+      }
+    ]
+  }
+}
