@@ -152,6 +152,42 @@ class CaptureHookTest(unittest.TestCase):
             input="", capture_output=True, text=True, env=self.env, timeout=15)
         self.assertEqual(proc.returncode, 0)
 
+    def test_antigravity_stop_not_fully_idle_skips(self):
+        proc, _ = self._run({
+            "conversationId": "conv-1",
+            "transcriptPath": str(self.tx),
+            "workspacePaths": ["/tmp/myrepo"],
+            "hookEventName": "Stop",
+            "fullyIdle": False,
+            "stopReason": "END_TURN",
+        })
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(json.loads(proc.stdout), {})
+        self.assertFalse(self._wait_marker(True, timeout=1.0))
+
+    def test_antigravity_stop_fully_idle_prefers_agy_runner(self):
+        agy_marker = Path(self.tmp.name) / "agy_called.txt"
+        fake_agy = self.bin / "agy"
+        fake_agy.write_text("#!/bin/sh\nprintf '%s\\n' \"$@\" > " + f"'{agy_marker}'\n"
+                            "echo fake-agy-out\n")
+        fake_agy.chmod(0o755)
+        proc, _ = self._run({
+            "conversationId": "conv-2",
+            "transcriptPath": str(self.tx),
+            "workspacePaths": ["/tmp/myrepo"],
+            "hookEventName": "Stop",
+            "fullyIdle": True,
+            "stopReason": "END_TURN",
+        })
+        self.assertEqual(proc.returncode, 0)
+        self.assertEqual(json.loads(proc.stdout), {})
+        self.assertTrue(self._wait(lambda: agy_marker.exists()))
+        argv = agy_marker.read_text()
+        self.assertIn("-p", argv)
+        self.assertIn("--dangerously-skip-permissions", argv)
+        self.assertIn(str(self.tx), argv)
+        self.assertTrue(self._wait(lambda: "session=conv-2 exit=0" in self._log()), self._log())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-from . import activity, capture, config, db
+from . import activity, capture, config, db, hook_io
 
 GENERIC_TOKENS = {"src", "repo", "repos", "project", "projects", "code",
                   "work", "home", "users", "tmp", "dev", "app", "lib"}
@@ -71,20 +71,29 @@ def build_digest(hook_input, cfg) -> str:
         # pre-seeding `seen` drops them, the widened limits keep the counts full
         sup = db.superseded_ids(conn)
         seen, matched, learnings = set(sup), [], []
-        for tok in tokens_from_cwd(hook_input.get("cwd", "")):
+        toks = tokens_from_cwd(hook_input.get("cwd", ""))
+        for tok in toks:
             for n in db.search(conn, q=tok, limit=rcfg["max_nodes"] * 4 + len(sup), mode="like"):
                 if n["id"] not in seen and _token_matches(n, tok):
                     seen.add(n["id"])
                     matched.append(n)
         matched = matched[: rcfg["max_nodes"]]
-        for n in db.search(conn, tag="global-learning", limit=rcfg["max_global"] + len(sup)):
-            if n["id"] not in seen:
-                seen.add(n["id"])
+        # Global learnings: in full only when they match this folder; the rest are
+        # a count + query. Newest-first regardless of folder put music-video
+        # learnings at the top of a mindgap-repo session (2026-12-09).
+        shown = {n["id"] for n in matched} | set(sup)
+        hidden = 0
+        for n in db.search(conn, tag="global-learning", limit=100000):
+            if n["id"] in shown:
+                continue
+            if len(learnings) < rcfg["max_global"] and any(_token_matches(n, t) for t in toks):
+                shown.add(n["id"])
                 learnings.append(n)
-        learnings = learnings[: rcfg["max_global"]]
+            else:
+                hidden += 1
     finally:
         conn.close()
-    if not matched and not learnings:
+    if not matched and not learnings and not hidden:
         return ""
     try:   # fire the recalled nodes on the live activity feed (web 'neurons firing')
         # The session id rides in the actor (house convention: `capture:<repo>`,
@@ -102,8 +111,11 @@ def build_digest(hook_input, cfg) -> str:
         out.append(f"Nodes matching this directory ({Path(hook_input.get('cwd', '')).name}):")
         out += [_line(n) for n in matched]
     if learnings:
-        out.append("Recent cross-project loop learnings (tag global-learning):")
+        out.append("Cross-project loop learnings matching this directory (tag global-learning):")
         out += [_line(n) for n in learnings]
+    if hidden:
+        out.append(f"{hidden} cross-project learning{'s' if hidden != 1 else ''} not shown "
+                   f"(no match for this directory): `mindgap find \"<terms>\" --tag global-learning`.")
     out.append(QUERY_HINT)
     return "\n".join(out)
 
@@ -113,22 +125,27 @@ def main(stdin_text=None) -> int:
     if not raw.strip():
         return 0
     try:
-        hook_input = json.loads(raw)
+        raw_payload = json.loads(raw)
     except json.JSONDecodeError:
         return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
     cfg = capture.load_config()
     if not cfg["recall"].get("enabled"):
+        hook_io.emit_session_start("", harness)
         return 0
     if capture._dir_listed(hook_input.get("cwd", ""), cfg.get("denylist_dirs", [])):
+        hook_io.emit_session_start("", harness)
         return 0
     if not config.db_path().exists():
+        hook_io.emit_session_start("", harness)
         return 0
     try:
         digest = build_digest(hook_input, cfg)
     except Exception:
+        hook_io.emit_session_start("", harness)
         return 0  # recall is best-effort; never break session start
-    if digest:
-        print(digest)
+    hook_io.emit_session_start(digest, harness)
     return 0
 
 

@@ -34,10 +34,10 @@ mirrored by the askuser hook (the page shows how long each waited on the user) �
    centerpiece).
 2. **GAP** — mine `learn` + loop open-failures + contradictions → an
    evidence-cited gap list, shown to the user as the agenda.
-3. **DIVERGE** — superpowers:brainstorming dialogue; every question cites
+3. **DIVERGE** — brainstorming dialogue (`AskUserQuestion` on Claude Code, `ask_question` on Antigravity); every question cites
    evidence or a gap item.
 4. **DEEP THINK** — *offer only*, when directions are contested or evidence
-   thin: read-only scout fan-out + judge panel. Never auto-fired.
+   thin: read-only scout fan-out (`Workflow` on Claude Code, or parallel `invoke_subagent` with `TypeName: "research"` on Antigravity) + judge panel. Never auto-fired.
 5. **CONVERGE** — `<project>/docs/research/YYYY-MM-DD-<topic>.md`: questions,
    hypotheses, method, evidence, measurable done-criteria, loop-shaped
    verdict. Approval-gated.

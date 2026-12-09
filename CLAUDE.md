@@ -21,4 +21,4 @@ Local org-roam-style knowledge graph (SQLite + stdlib Python 3.10 + web UI). No 
 - `development` = integration branch (GitHub default). All PRs target `development`.
 - `main` = stable releases only; protected, no direct push.
 - Release: PR `development`→`main` that bumps version in `pyproject.toml`,
-  `mindgap-plugin/.claude-plugin/plugin.json`, `mindgap/mcp.py` (+ `tests/test_mcp.py`); after merge tag `vX.Y.Z` on main.
+  `mindgap-plugin/.claude-plugin/plugin.json`, `mindgap-plugin/plugin.json`, `mindgap/mcp.py` (+ `tests/test_mcp.py`); after merge tag `vX.Y.Z` on main.

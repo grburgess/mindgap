@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import capture, config
+from . import capture, config, hook_io
 
 PROMPT = (
     "Invoke the knowledge-capture skill. Read the session transcript at {transcript} "
@@ -60,11 +60,40 @@ def log(line) -> None:
         pass
 
 
-def spawn(claude, hook_input, cfg):
+def resolve_runner(cfg, harness="claude") -> tuple[str | None, str]:
+    """Return (executable_path, runner_kind) where runner_kind is 'claude' or 'agy'."""
+    pref = (cfg.get("capture") or {}).get("runner", "auto")
+    if pref == "agy":
+        order = ("agy",)
+    elif pref == "claude":
+        order = ("claude",)
+    elif harness == "antigravity":
+        order = ("agy", "claude")
+    else:
+        order = ("claude", "agy")
+    for kind in order:
+        exe = shutil.which(kind)
+        if exe:
+            return exe, kind
+    return None, order[0]
+
+
+def build_cmd(runner_bin: str, runner_kind: str, hook_input: dict, cfg: dict) -> list:
+    prompt = build_prompt(hook_input, cfg)
+    if runner_kind == "agy":
+        cmd = [runner_bin, "-p", prompt, "--dangerously-skip-permissions"]
+        model = cfg["capture"].get("agy_model") or cfg["capture"].get("model")
+        if model and model != "claude-haiku-4-5":
+            cmd += ["--model", model]
+        return cmd
+    return [runner_bin, "-p", prompt,
+            "--allowedTools", *allowed_tools(hook_input.get("transcript_path", "")),
+            "--model", cfg["capture"]["model"]]
+
+
+def spawn(runner_bin, hook_input, cfg, runner_kind="claude"):
     """Detached supervisor (this module, --supervise) so the hook returns at once."""
-    job = {"cmd": [claude, "-p", build_prompt(hook_input, cfg),
-                   "--allowedTools", *allowed_tools(hook_input.get("transcript_path", "")),
-                   "--model", cfg["capture"]["model"]],
+    job = {"cmd": build_cmd(runner_bin, runner_kind, hook_input, cfg),
            "timeout_s": cfg["capture"]["timeout_s"],
            "session": hook_input.get("session_id", ""),
            "supersede": bool(cfg.get("supersede", {}).get("after_capture"))}
@@ -118,8 +147,13 @@ def main(stdin_text=None) -> int:
     if not raw.strip():
         return 0
     try:
-        hook_input = json.loads(raw)
+        raw_payload = json.loads(raw)
     except json.JSONDecodeError:
+        return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
+    if not hook_io.should_run_stop(hook_input):
+        hook_io.emit_stop(harness)
         return 0
     cfg = capture.load_config()
     ok, reason = capture.pregate(
@@ -127,17 +161,21 @@ def main(stdin_text=None) -> int:
     tag = f"session={hook_input.get('session_id', '')} cwd={hook_input.get('cwd', '')}"
     if not ok:
         log(f"{tag} gate={reason}")
+        hook_io.emit_stop(harness)
         return 0
-    claude = shutil.which("claude")
-    if not claude:
-        log(f"{tag} gate=ok skip=no-claude")
+    runner_bin, runner_kind = resolve_runner(cfg, harness=harness)
+    if not runner_bin:
+        log(f"{tag} gate=ok skip=no-{runner_kind}")
+        hook_io.emit_stop(harness)
         return 0
     # TTL outlives the supervisor's kill, so it is only a crash backstop.
     if not capture.acquire_lock(ttl_s=cfg["capture"]["timeout_s"] + 30):
         log(f"{tag} gate=ok skip=locked")
+        hook_io.emit_stop(harness)
         return 0
-    proc = spawn(claude, hook_input, cfg)
+    proc = spawn(runner_bin, hook_input, cfg, runner_kind=runner_kind)
     log(f"{tag} gate=ok pid={proc.pid}")
+    hook_io.emit_stop(harness)
     return 0
 
 

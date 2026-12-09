@@ -18,16 +18,31 @@ Registered async by `mindgap install`; reads stdin, never prints, always exits 0
 import json
 import sys
 
-from . import runs
+from . import hook_io, runs
+
+ASK_TOOLS = ("AskUserQuestion", "ask_question")
+DESTRUCTIVE_PREFIXES = (
+    "mcp__mindgap__mindgap_",
+    "mcp__plugin_mindgap_mindgap__",
+    "mcp_mindgap_mindgap_",
+    "mcp:mindgap:mindgap_",
+    "mcp:mindgap:",
+    "mindgap_",
+)
 
 
 def _run_for(session_id):
     if not session_id:
         return None
-    for v in runs.list_runs():                     # newest first
-        if v.get("session") != session_id:
-            continue
-        if not any(e["kind"] == "run.end" for e in runs.events(v["id"])):
+    open_runs = [
+        v for v in runs.list_runs()
+        if not any(e["kind"] == "run.end" for e in runs.events(v["id"]))
+    ]
+    for v in open_runs:                     # newest first matching this session
+        if v.get("session") == session_id:
+            return v["id"]
+    for v in open_runs:                     # fallback when run started without session env var
+        if v.get("session") is None:
             return v["id"]
     return None
 
@@ -37,47 +52,89 @@ def _asks(rid, tool_use_id):
             if e["kind"] == "question.ask" and e["data"].get("tool_use_id") == tool_use_id}
 
 
+def _opt_label(o):
+    return o.get("label") if isinstance(o, dict) else str(o)
+
+
 def _emit_asks(rid, tid, questions, retroactive=False):
     have = _asks(rid, tid)
     for i, q in enumerate(questions):
-        if i in have:
+        if i in have or not isinstance(q, dict):
             continue
-        data = {"text": q.get("question", ""), "options": [o.get("label") for o in q.get("options", [])],
-                "multiSelect": bool(q.get("multiSelect")), "tool_use_id": tid, "qi": i}
+        opts = [_opt_label(o) for o in (q.get("options") or [])]
+        multi = bool(q.get("multiSelect") or q.get("is_multi_select"))
+        data = {"text": q.get("question", ""), "options": opts,
+                "multiSelect": multi, "tool_use_id": tid, "qi": i}
         if retroactive:
             data["retroactive"] = True
         have[i] = runs.emit(rid, "question.ask", data, actor="hook")
     return have
 
 
-def handle(payload):
-    if payload.get("tool_name") != "AskUserQuestion" or payload.get("agent_id"):
-        return
-    rid = _run_for(payload.get("session_id"))
+def _destructive_target(tool_name: str, tool_input: dict) -> str:
+    """Return a short description if tool_name/tool_input is a destructive mindgap MCP call."""
+    short = tool_name
+    for p in DESTRUCTIVE_PREFIXES:
+        if tool_name.startswith(p):
+            short = tool_name[len(p):]
+            break
+    if short == "remove_node" or (short in ("ingest", "add_node") and tool_input.get("replace") is True):
+        node_id = tool_input.get("id")
+        return f"{short} {node_id}" if node_id else short
+    return ""
+
+
+def handle(payload, argv=None) -> tuple[str, str]:
+    """Handle PreToolUse/PostToolUse payload. Returns (decision, reason) for Antigravity."""
+    norm = hook_io.normalize_input(payload, argv=argv)
+    tool_name = norm.get("tool_name") or ""
+    tool_input = norm.get("tool_input") or {}
+    event = norm.get("hook_event_name") or "PreToolUse"
+
+    if event == "PreToolUse":
+        what = _destructive_target(tool_name, tool_input)
+        if what:
+            return "ask", f"Allow destructive mindgap {what}?"
+
+    if tool_name not in ASK_TOOLS or norm.get("agent_id"):
+        return "allow", ""
+    rid = _run_for(norm.get("session_id"))
     if rid is None:
-        return
-    tid = payload.get("tool_use_id")
-    questions = (payload.get("tool_input") or {}).get("questions") or []
-    event = payload.get("hook_event_name")
+        return "allow", ""
+    tid = norm.get("tool_use_id")
+    questions = tool_input.get("questions") or []
     if event == "PreToolUse":
         _emit_asks(rid, tid, questions)
     elif event == "PostToolUse":
-        answers = ((payload.get("tool_response") or {}).get("answers")) or {}
+        answers = ((norm.get("tool_response") or {}).get("answers")) or {}
         asks = _emit_asks(rid, tid, questions, retroactive=True)
         answered = {e["data"].get("ref") for e in runs.events(rid)
                     if e["kind"] in ("question.answer", "user.answer")}
         for i, q in enumerate(questions):
+            if not isinstance(q, dict):
+                continue
             ask, text = asks.get(i), answers.get(q.get("question"))
             if ask and text and ask["seq"] not in answered:
                 runs.emit(rid, "question.answer", {"ref": ask["seq"], "text": text, "tool_use_id": tid},
                           actor="user")
+    return "allow", ""
 
 
-def main():
+def main(stdin_text=None, argv=None):
+    raw = stdin_text if stdin_text is not None else sys.stdin.read()
+    payload = {}
+    harness = "claude"
+    event = "PreToolUse"
+    decision, reason = "allow", ""
     try:
-        handle(json.loads(sys.stdin.read() or "{}"))
+        payload = json.loads(raw or "{}")
+        norm = hook_io.normalize_input(payload, argv=argv)
+        harness = norm.get("harness", "claude")
+        event = norm.get("hook_event_name") or "PreToolUse"
+        decision, reason = handle(payload, argv=argv)
     except Exception:   # a hook must never break the question it mirrors
         pass
+    hook_io.emit_tool_hook(event, harness, decision=decision, reason=reason)
     return 0
 
 

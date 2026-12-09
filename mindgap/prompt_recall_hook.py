@@ -14,7 +14,7 @@ import json
 import re
 import sys
 
-from . import activity, capture, config, db
+from . import activity, capture, config, db, hook_io
 from .recall_hook import GENERIC_TOKENS, _line, tokens_from_cwd
 
 STOPWORDS = {
@@ -30,7 +30,11 @@ STOPWORDS = {
     "please", "thanks", "hello", "hey", "okay", "think", "know", "tell", "show", "give",
     "take", "help", "work", "really", "still", "thing", "things", "something", "anything",
     "we", "is", "it", "to", "of", "in", "on", "my", "me", "do", "be", "an", "or", "at",
+    "read",
 }
+# A pasted link is an address, not the subject: its host and path words ("claude",
+# "blog", "via") matched unrelated nodes (2026-12-09), so links are dropped whole.
+URL_RE = re.compile(r"\b(?:https?://|www\.)\S+", re.I)
 PREFIX = "## mindgap recall (auto, prompt)"
 # Nodes that settle a question. The bench's miss was exactly one of these: a closed
 # decision outranked by newer, chattier notes that merely shared the project name.
@@ -49,7 +53,7 @@ def _stem(w: str) -> str:
 def prompt_tokens(prompt: str) -> list:
     """Distinct content words of the prompt, in order."""
     out = []
-    for w in re.findall(r"[a-z0-9][a-z0-9_-]*", (prompt or "").lower()):
+    for w in re.findall(r"[a-z0-9][a-z0-9_-]*", URL_RE.sub(" ", prompt or "").lower()):
         w = w.strip("-_")
         if len(w) >= 3 and w not in STOPWORDS and w not in GENERIC_TOKENS and w not in out:
             out.append(w)
@@ -123,15 +127,19 @@ def rank_bm25(conn, prompt: str, cwd: str, limit: int) -> list:
 def main(stdin_text=None) -> int:
     raw = stdin_text if stdin_text is not None else sys.stdin.read()
     try:
-        hook_input = json.loads(raw) if raw.strip() else {}
+        raw_payload = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError:
         return 0
+    hook_input = hook_io.normalize_input(raw_payload)
+    harness = hook_input.get("harness", "claude")
     cfg = capture.load_config()
     rcfg = cfg["recall"]
     if not rcfg.get("enabled") or not rcfg.get("prompt", True):
+        hook_io.emit_prompt_recall("", harness)
         return 0
     cwd = hook_input.get("cwd", "")
     if capture._dir_listed(cwd, cfg.get("denylist_dirs", [])) or not config.db_path().exists():
+        hook_io.emit_prompt_recall("", harness)
         return 0
     try:
         conn = db.connect()
@@ -144,8 +152,10 @@ def main(stdin_text=None) -> int:
         finally:
             conn.close()
     except Exception:
+        hook_io.emit_prompt_recall("", harness)
         return 0   # best-effort; never block a prompt
     if not hits:
+        hook_io.emit_prompt_recall("", harness)
         return 0
     try:
         sid = hook_input.get("session_id") or ""
@@ -154,7 +164,8 @@ def main(stdin_text=None) -> int:
                         actor=f"prompt-recall:{sid}" if sid else "prompt-recall")
     except Exception:
         pass
-    print("\n".join([PREFIX, "Nodes matching the words of this prompt:", *[_line(n) for n in hits]]))
+    digest = "\n".join([PREFIX, "Nodes matching the words of this prompt:", *[_line(n) for n in hits]])
+    hook_io.emit_prompt_recall(digest, harness)
     return 0
 
 

@@ -1,17 +1,17 @@
 # Advisor protocol
 
 Harness-orchestrated advisor: the orchestrator runs below the top tier
-(opus/high) and consults a fable subagent at three fixed checkpoints.
+(`opus`/high on Claude Code, `flash` on Antigravity) and consults a top-tier subagent (`fable` on Claude Code, `pro` on Antigravity) at three fixed checkpoints.
 Shared by loop-system, meta-trainer and idea-court. Independent of the
 native `advisorModel` setting — this works through any gateway.
 
 ## When it is on
 
-`Advisor: fable-subagent` when the orchestrator's session model is below
-fable and the `fable` alias spawns; `none` when the session model is fable
+`Advisor: fable-subagent` (or `pro-subagent` on Antigravity) when the orchestrator's session model is below
+the top tier (`fable` / `pro`) and the alias spawns; `none` when the session model is already the top tier
 (asking yourself is no second opinion) or the alias fails at spawn (probe
 once; on `[1m]`/variant sessions see the alias caveat in the user's
-CLAUDE.md). This is the ONE sanctioned exception to "fable never a
+CLAUDE.md). This is the ONE sanctioned exception to "top-tier never a
 subagent": read-only, at most 3 calls per session, never maker or
 verifier work.
 
@@ -31,7 +31,7 @@ in the same session goes straight to the escalation rule.
 ## Packet (not the transcript)
 
 Spawn: `model: 'fable'`, `effort: 'high'`, read-only tools (Read, Grep,
-Glob; no Edit/Write/Bash writes). Prompt contains:
+Glob; no Edit/Write/Bash writes) on Claude Code, or `invoke_subagent(TypeName="research", Model="pro", ...)` on Antigravity. Prompt contains:
 
 - checkpoint name + the one question being asked
 - file paths to read itself: GOAL.md, STATE.md, and the evidence (plan,
