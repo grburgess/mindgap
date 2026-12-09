@@ -123,6 +123,30 @@ class PromptRecallHookTest(unittest.TestCase):
         self.assertEqual(prompt_tokens("Should we add a cache layer to WIDGET?"),
                          ["cache", "layer", "widget"])
 
+    def test_urls_contribute_no_tokens(self):
+        # a pasted link is an address, not the subject: its host/path words
+        # ("claude", "blog", "via") matched unrelated nodes (2026-12-09)
+        self.assertEqual(
+            prompt_tokens("summarize https://claude.dev/blog/agent-harnesses/?via=daily please"),
+            ["summarize"])
+
+    def test_read_is_a_stopword(self):
+        self.assertNotIn("read", prompt_tokens("read the widget cache notes"))
+
+    def test_url_and_instruction_verb_do_not_recall_unrelated_node(self):
+        # repro of 2026-12-09: matched only on "read" + "claude" (from the URL),
+        # the latter hitting a path inside a status tag
+        conn = db.connect(self.home / "mindgap.db")
+        db.upsert_node(conn, {"id": "gl-character-takes", "title": "Animate a character from the original face",
+                              "type": "learning",
+                              "tags": ["global-learning", "status:promoted→~/.claude/skills/read/fix-log.md"],
+                              "body": "x"})
+        conn.close()
+        proc = self._run({"cwd": "/tmp/elsewhere", "session_id": "S1",
+                          "prompt": "read this article on harnesses https://claude.dev/blog/x"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("gl-character-takes", proc.stdout)
+
     def test_antigravity_pre_invocation_emits_ephemeral_message(self):
         proc = self._run({
             "conversationId": "conv-99",

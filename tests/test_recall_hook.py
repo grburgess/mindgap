@@ -47,11 +47,15 @@ class RecallHookTest(unittest.TestCase):
             env=self.env, timeout=timeout)
         return proc, time.time() - t0
 
-    def test_cwd_match_and_global_learnings_in_digest(self):
+    def test_cwd_match_in_digest_unrelated_learning_only_counted(self):
         proc, dt = self._run({"cwd": "/tmp/loop-system", "session_id": "S1"})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertIn("loop-system [concept]", proc.stdout)
-        self.assertIn("gl-2026-07-01-tail-metric", proc.stdout)
+        # an off-folder learning is a count + query, not a body (2026-12-09:
+        # music-video learnings opened a mindgap-repo session)
+        self.assertNotIn("gl-2026-07-01-tail-metric", proc.stdout)
+        self.assertIn("1 cross-project learning", proc.stdout)
+        self.assertIn("--tag global-learning", proc.stdout)
         self.assertIn("mindgap find", proc.stdout)
         self.assertNotIn("tree-geometry", proc.stdout)
         self.assertLess(dt, 10)
@@ -67,13 +71,28 @@ class RecallHookTest(unittest.TestCase):
         # session's; a bare "recall" actor is what the staleness bug fed on.
         self.assertEqual(events[0]["actor"], "recall:S8")
         self.assertIn("loop-system", events[0]["ids"])
-        self.assertIn("gl-2026-07-01-tail-metric", events[0]["ids"])
+        # only what the session was shown counts as read
+        self.assertNotIn("gl-2026-07-01-tail-metric", events[0]["ids"])
 
-    def test_no_cwd_match_still_surfaces_global_learnings(self):
+    def test_no_cwd_match_still_points_at_global_learnings(self):
         proc, _ = self._run({"cwd": "/tmp/zzz-unrelated", "session_id": "S2"})
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertNotIn("loop-system [concept]", proc.stdout)
-        self.assertIn("gl-2026-07-01-tail-metric", proc.stdout)
+        self.assertNotIn("gl-2026-07-01-tail-metric", proc.stdout)
+        self.assertIn("1 cross-project learning", proc.stdout)
+
+    def test_folder_relevant_global_learning_shown_in_full(self):
+        conn = db.connect(self.home / "mindgap.db")
+        db.upsert_node(conn, {"id": "gl-2026-08-01-perf-gates",
+                              "title": "Perf gates on the render path",
+                              "type": "learning", "tags": ["global-learning", "renderer"],
+                              "body": "frame-time p99"})
+        conn.close()
+        proc, _ = self._run({"cwd": "/tmp/renderer", "session_id": "S9"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("gl-2026-08-01-perf-gates [learning]", proc.stdout)
+        self.assertNotIn("gl-2026-07-01-tail-metric", proc.stdout)
+        self.assertIn("1 cross-project learning", proc.stdout)
 
     def test_disabled_prints_nothing(self):
         (self.home / "capture.json").write_text(
@@ -136,7 +155,7 @@ class RecallHookTest(unittest.TestCase):
         sys_msg = out["injectSteps"][0]["systemMessage"]
         msg = sys_msg["systemMessage"] if isinstance(sys_msg, dict) else sys_msg
         self.assertIn("loop-system [concept]", msg)
-        self.assertIn("gl-2026-07-01-tail-metric", msg)
+        self.assertIn("1 cross-project learning", msg)
         events = [json.loads(l) for l in
                   (self.home / "activity.jsonl").read_text().splitlines()]
         self.assertEqual(events[-1]["actor"], "recall:conv-42")

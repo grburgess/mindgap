@@ -30,7 +30,11 @@ STOPWORDS = {
     "please", "thanks", "hello", "hey", "okay", "think", "know", "tell", "show", "give",
     "take", "help", "work", "really", "still", "thing", "things", "something", "anything",
     "we", "is", "it", "to", "of", "in", "on", "my", "me", "do", "be", "an", "or", "at",
+    "read",
 }
+# A pasted link is an address, not the subject: its host and path words ("claude",
+# "blog", "via") matched unrelated nodes (2026-12-09), so links are dropped whole.
+URL_RE = re.compile(r"\b(?:https?://|www\.)\S+", re.I)
 PREFIX = "## mindgap recall (auto, prompt)"
 # Nodes that settle a question. The bench's miss was exactly one of these: a closed
 # decision outranked by newer, chattier notes that merely shared the project name.
@@ -49,7 +53,7 @@ def _stem(w: str) -> str:
 def prompt_tokens(prompt: str) -> list:
     """Distinct content words of the prompt, in order."""
     out = []
-    for w in re.findall(r"[a-z0-9][a-z0-9_-]*", (prompt or "").lower()):
+    for w in re.findall(r"[a-z0-9][a-z0-9_-]*", URL_RE.sub(" ", prompt or "").lower()):
         w = w.strip("-_")
         if len(w) >= 3 and w not in STOPWORDS and w not in GENERIC_TOKENS and w not in out:
             out.append(w)
