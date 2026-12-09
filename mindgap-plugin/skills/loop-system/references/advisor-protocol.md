@@ -22,8 +22,8 @@ verifier work.
 2. **Repeat failure** — the same failure (same criterion failing for the
    same reason, same error signature, or the 2× no-progress trigger) seen
    a second time, before the next attempt.
-3. **Done gate** — before writing `complete`/`escalated` to STATE, or
-   before staging a ruling.
+3. **Done gate** — before writing `escalated` (and `complete`, where the
+   table below says so) to STATE, or before staging a ruling.
 
 Budget: one call per checkpoint per session; a second repeat-failure
 in the same session goes straight to the escalation rule.
@@ -73,4 +73,4 @@ Log every call, one line:
 |---|---|---|---|
 | Plan gate | INIT, GOAL.md written, before session 1 | INIT, GOAL.md + frozen split written, before iteration 1 | claim list fixed, before stage 2 Workflow |
 | Repeat failure | same §2 criterion failing for the same reason twice / 2× no-progress | same diagnosis differential or failed hypothesis twice | same Workflow stage failing twice (null agents, schema, gate) |
-| Done gate | before `complete`/`escalated` | before `complete`/`escalated` | judge ruling written, before stage 5 staging |
+| Done gate | before `escalated` (a verifier-passed `complete` needs no second review) | before `complete`/`escalated` | judge ruling written, before stage 5 staging |

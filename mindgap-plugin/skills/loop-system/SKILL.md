@@ -35,7 +35,7 @@ Scan `self-learning-loop/*/STATE.md` under the project root:
    the goal's keywords with tag `global-learning`). `GOAL.md` (`templates/GOAL.md`) has 7
    required fields. Derive everything you can from the user's prompt
    first; ask one question at a time only for what's missing. The loop
-   MUST NOT start until all 7 fields are filled — an unmeasurable
+   does not start until all 7 fields are filled — an unmeasurable
    gate means the verifier can never return PASS and the loop burns
    budget without converging.
    - Done-criteria must be measurable and checkable by a verifier that
@@ -153,7 +153,7 @@ Each iteration (default engine = workflow / parallel subagent fan-out per `refer
    (or passes `Model: "inherit"` on Antigravity) to inherit the ceiling, `normal`/`bulk` name the
    cheaper tier (`sonnet`/`haiku` on Claude Code; `flash`/`flash_lite` on Antigravity). Spawn via the subagent tool (`Task` on Claude Code, `invoke_subagent` on Antigravity); if the maker
    writes files in a git repo, isolate it (`Workspace: "share"` or `"branch"` on Antigravity `invoke_subagent`, or `git worktree add`). Non-git project → makers run sequentially only.
-   Enforce all four mandatory maker & pre-verifier checks from `references/loop-patterns.md` (§ Mandatory Maker & Pre-Verifier Checks):
+   Apply the four maker & pre-verifier checks from `references/loop-patterns.md` (§ Maker & Pre-Verifier Checks) when their situation arises — each comes from an observed failure:
    - **Orchestrator-owned completion watch:** if a maker launches a long/remote job or reports waiting on background work, the orchestrator arms its own background check on job state/output files (exiting on both success and failure signatures) — never rely on a maker's self-armed watcher.
    - **Context diet (every maker prompt):** inline the spec excerpts, signatures, and prior-artifact facts; do not tell makers to read specs, CLAUDE.md/AGENTS.md, or large docs. Makers read only files they edit and pipe output through `tail`. Review/critique panels must also forbid file reads and cap tool calls.
    - **Artifact-existence check (before the verifier):** verify claimed output files actually exist (`ls`/`wc -l`) before spending a verifier round; re-run or fix missing writes first.
@@ -179,8 +179,9 @@ reasons) — OR current session number (`STATE.md` `Last session`) ≥
 `references/advisor-protocol.md`): the FIRST time the same failure
 recurs (same criterion, same reason) consult it before the next maker;
 a second recurrence in the session escalates without re-consulting.
-Before writing `complete` or `escalated` at SESSION END, consult it with
-the final verifier results. Log every call to STATE § Advisor log.
+Before writing `escalated` at SESSION END, consult it with the final
+verifier results; a `complete` the independent verifier passed needs no
+second review. Log every call to STATE § Advisor log.
 
 ## SESSION END — never skip, runs even on escalation or failure
 
