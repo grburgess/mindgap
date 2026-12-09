@@ -2,7 +2,7 @@
 
 You are a loop session adding knowledge to the mindgap graph. CLI: `mindgap` (on PATH) or `python3 -m mindgap` from this repo. DB: default `~/.mindgap/mindgap.db` (env `MINDGAP_DB`/`MINDGAP_HOME` override).
 
-Two interfaces, same db: the **CLI** (above) and the **MCP server** (`python3 -m mindgap.mcp`, registered in `.mcp.json` — tools `mindgap_ingest`/`mindgap_find`/`mindgap_context`/`mindgap_link`/etc.). Prefer the MCP tools when available: `mindgap_ingest` enforces the rules below (rejects dangling-endpoint payloads whole, requires `created_by`, returns the persisted rows) so you can't silently desync. The rules in this file apply identically whichever interface you use.
+Two interfaces, same db: the **CLI** (above) and the **MCP server** (`python3 -m mindgap.mcp`, provided by the mindgap plugin — tools `mindgap_ingest`/`mindgap_find`/`mindgap_context`/`mindgap_link`/etc.). Prefer the MCP tools when available: `mindgap_ingest` enforces the rules below (rejects dangling-endpoint payloads whole, requires `created_by`, returns the persisted rows) so you can't silently desync. The rules in this file apply identically whichever interface you use.
 
 ## MUST rules
 

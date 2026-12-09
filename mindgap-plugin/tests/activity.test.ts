@@ -21,3 +21,12 @@ test('MCP ingest toasts, bumps spinner counter; errored call does not', async ($
     await ui.unmount()
   }
 })
+
+test('plugin-namespaced MCP add_node toasts too', async ($, on) => {
+  const PP = 'mcp__plugin_mindgap_mindgap__mindgap_'
+  const toasts: string[] = []
+  on('ui.toast', async (_$: any, e: any) => { toasts.push(e.text); return { value: undefined } as any })
+  on('tool.call', { tool: PP + 'add_node' }, async () => ({ result: 'ok', isError: false }) as any)
+  await $.tool.call({ tool: PP + 'add_node', created_by: 'x' } as any)
+  expect(toasts).toHaveLength(1)
+})
