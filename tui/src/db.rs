@@ -168,6 +168,8 @@ pub fn now_utc() -> String {
 }
 
 /// Strip any status:* tag, append status:done, bump updated_at.
+/// Keep in step with the todo-status rule in AGENTS.md (both copies): if that
+/// close rule changes, this function must change with it.
 /// Returns false when no todo with that id exists.
 ///
 /// Doing this in SQL sidesteps the MCP-path trap where removing a tag needs

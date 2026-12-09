@@ -8,7 +8,7 @@ Two interfaces, same db: the **CLI** (above) and the **MCP server** (`python3 -m
 
 1. Run `mindgap context "<topic>"` before researching a topic, so you build on existing nodes instead of duplicating them.
 2. Write via `mindgap ingest -` with `created_by` = your loop name (e.g. `loop:confluence-scan`) on every node and edge, so a run's writes can be traced and reverted.
-3. A node sourced from Confluence/GitHub/arXiv carries a `urls` entry (`{"label","url","kind"}`; kind: `confluence|github|arxiv|jira|web`), so a reader can reach the source.
+3. A node sourced from Confluence/GitHub/arXiv must carry a `urls` entry (`{"label","url","kind"}`; kind: `confluence|github|arxiv|jira|web`), so a reader can reach the source.
 4. Use `[[wiki-links]]` in bodies to densify the graph — each `[[node-id]]` auto-creates a `mentions` edge (stub node if target missing). Use the exact node id (check with `mindgap find`), not the title or a guessed slug: `[[maestro]]` is a dangling stub if the node is `repo-maestro`.
 5. Prefer upserting existing ids over creating near-duplicate new nodes — run `mindgap find` first (see below).
 6. Run `mindgap export` at session end; it snapshots the graph to `~/.mindgap/snapshots/`.
@@ -20,7 +20,7 @@ Two interfaces, same db: the **CLI** (above) and the **MCP server** (`python3 -m
   - `supersedes`: src = the NEWER node, dst = the older one it makes no longer current. Recall hides the dst; find/API mark it `superseded_by`. Write it only when the old claim is no longer true NOW (not for a baseline vs its later result, a scope/version split, or a rule beside its special case). Automatic runs use `mindgap supersede` (`created_by supersede:<run-id>`, revertable per run).
 - Todo status: a todo is **open** unless tagged `status:done` or `status:dropped`
   (both terminal). `status:doing` is open, and so is a todo with no `status:*` tag
-  (some carry `open-action` instead). `find` matches tag tokens and cannot negate,
+  (some carry `open-action` instead). Since the rule is an absence, apply it as one wherever you can read the tag list yourself. `find` matches tag tokens and cannot negate,
   so the `todo-mindmap` skill asks for `status:open`, then `status:doing` — which
   misses a todo tagged neither. **Closing** one: strip every `status:*` tag, add
   `status:done` (or `status:dropped`), bump `updated_at`. Timestamps are UTC at
