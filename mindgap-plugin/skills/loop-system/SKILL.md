@@ -1,6 +1,6 @@
 ---
 name: loop-system
-description: Orchestrate a self-improving maker/verifier loop system for any project. Use when the user says "build a loop system to do X", "set up a self-improving system", "create a maker/verifier loop", "continue the loop", "resume the loop", "keep iterating on <goal>", or describes a goal they want worked toward autonomously across multiple manually-restarted sessions with persistent markdown memory. Handles init (interview → hard-gated GOAL.md → scaffold self-learning-loop/<name>/ → run session 1) and resume (read STATE.md, run next session, no re-interview). Builds and maintains the memory system (GOAL.md, STATE.md, artifacts/) and compounds lessons back into skills. Triggers even if the user doesn't say "loop" but wants iterative autonomous work with a measurable end state. Also use whenever the project contains a self-learning-loop/ directory (any */STATE.md) and the user asks to continue, keep going, or pick up prior work — even with no mention of loops.
+description: Orchestrate a self-improving maker/verifier loop system for any project. Use when the user says "build a loop system to do X", "set up a self-improving system", "create a maker/verifier loop", "continue the loop", "resume the loop", "keep iterating on <goal>", or describes a goal they want worked toward autonomously across multiple manually-restarted sessions with persistent markdown memory. Handles init (interview → hard-gated GOAL.md → scaffold self-learning-loop/<name>/ → run session 1) and resume (read STATE.md, run next session, no re-interview). Builds and maintains the memory system (GOAL.md, STATE.md, artifacts/) and compounds lessons back into skills. Also fits iterative autonomous work toward a measurable end state when the user doesn't say "loop", and continuing prior work in a project that has a self-learning-loop/ directory (any */STATE.md).
 ---
 
 # Loop System
@@ -35,7 +35,7 @@ Scan `self-learning-loop/*/STATE.md` under the project root:
    the goal's keywords with tag `global-learning`). `GOAL.md` (`templates/GOAL.md`) has 7
    required fields. Derive everything you can from the user's prompt
    first; ask one question at a time only for what's missing. The loop
-   MUST NOT start until all 7 fields are filled — an unmeasurable
+   does not start until all 7 fields are filled — an unmeasurable
    gate means the verifier can never return PASS and the loop burns
    budget without converging.
    - Done-criteria must be measurable and checkable by a verifier that
@@ -153,7 +153,7 @@ Each iteration (default engine = workflow / parallel subagent fan-out per `refer
    (or passes `Model: "inherit"` on Antigravity) to inherit the ceiling, `normal`/`bulk` name the
    cheaper tier (`sonnet`/`haiku` on Claude Code; `flash`/`flash_lite` on Antigravity). Spawn via the subagent tool (`Task` on Claude Code, `invoke_subagent` on Antigravity); if the maker
    writes files in a git repo, isolate it (`Workspace: "share"` or `"branch"` on Antigravity `invoke_subagent`, or `git worktree add`). Non-git project → makers run sequentially only.
-   Enforce all four mandatory maker & pre-verifier checks from `references/loop-patterns.md` (§ Mandatory Maker & Pre-Verifier Checks):
+   Apply the four maker & pre-verifier checks from `references/loop-patterns.md` (§ Maker & Pre-Verifier Checks) when their situation arises — each comes from an observed failure. The context diet and the artifact-existence check come up on every iteration (every iteration writes a maker prompt and gets a reported write):
    - **Orchestrator-owned completion watch:** if a maker launches a long/remote job or reports waiting on background work, the orchestrator arms its own background check on job state/output files (exiting on both success and failure signatures) — never rely on a maker's self-armed watcher.
    - **Context diet (every maker prompt):** inline the spec excerpts, signatures, and prior-artifact facts; do not tell makers to read specs, CLAUDE.md/AGENTS.md, or large docs. Makers read only files they edit and pipe output through `tail`. Review/critique panels must also forbid file reads and cap tool calls.
    - **Artifact-existence check (before the verifier):** verify claimed output files actually exist (`ls`/`wc -l`) before spending a verifier round; re-run or fix missing writes first.

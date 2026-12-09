@@ -1,6 +1,6 @@
 ---
 name: idea-court
-description: Use when research ideas, steals, or survey findings need adversarial verification ("verify these ideas", "proposer verifier", "is this actually novel"), when deciding what to build first ("have agents debate", "what model should we build"), or after any research fan-out/survey completes and its outputs must be adjudicated and staged into the mindmap as work.
+description: Use when research ideas, steals, or survey findings need adversarial verification ("verify these ideas", "proposer verifier", "is this actually novel"), when deciding what to build first ("have agents debate", "what model should we build"), or when the outputs of a research fan-out/survey need adjudicating before they are staged into the mindmap as work.
 ---
 
 # idea-court
