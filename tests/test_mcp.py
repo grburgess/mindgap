@@ -49,7 +49,7 @@ TOOL_NAMES = {
     "mindgap_get_node",
     "mindgap_find",
     "mindgap_context",
-    "mindgap_stats",
+    "mindgap_sql",
     "mindgap_export",
     "mindgap_remove_node",
     "mindgap_mine_enrich",
@@ -268,12 +268,40 @@ class McpDispatchTest(unittest.TestCase):
         self.assertIn("mentions", md)
         self.assertEqual(payload["matched"], 1)
 
-    def test_stats_verbatim(self):
+    def test_sql_select_returns_columns_and_rows(self):
         db.upsert_node(self.conn, {"id": "s1", "title": "S1"})
-        res = self.tool_result("mindgap_stats", {})
+        res = self.tool_result("mindgap_sql", {"query": "SELECT id, title FROM nodes"})
+        self.assertFalse(res["isError"], res)
         payload = tool_payload(res)
-        self.assertEqual(set(payload), {"nodes", "edges", "by_type", "by_rel"})
-        self.assertEqual(payload["nodes"], 1)
+        self.assertEqual(payload["columns"], ["id", "title"])
+        self.assertEqual(payload["rows"], [["s1", "S1"]])
+        self.assertFalse(payload["truncated"])
+
+    def test_sql_expresses_the_open_todo_negation_find_cannot(self):
+        db.upsert_node(self.conn, {"id": "t-open", "title": "A", "type": "todo", "tags": ["x"]})
+        db.upsert_node(self.conn, {"id": "t-done", "title": "B", "type": "todo", "tags": ["status:done"]})
+        q = ("SELECT id FROM nodes n WHERE type='todo' AND NOT EXISTS "
+             "(SELECT 1 FROM json_each(n.tags) WHERE value IN ('status:done','status:dropped'))")
+        payload = tool_payload(self.tool_result("mindgap_sql", {"query": q}))
+        self.assertEqual(payload["rows"], [["t-open"]])
+
+    def test_sql_refuses_writes_and_leaves_db_unchanged(self):
+        db.upsert_node(self.conn, {"id": "keep", "title": "K"})
+        for q in ("DELETE FROM nodes", "UPDATE nodes SET title='x'", "DROP TABLE nodes",
+                  "SELECT 1; DELETE FROM nodes", "WITH d AS (SELECT 1) DELETE FROM nodes"):
+            res = self.tool_result("mindgap_sql", {"query": q})
+            self.assertTrue(res["isError"], q)
+        self.assertEqual(db.get_node(self.conn, "keep")["title"], "K")
+        # the connection is writable again afterwards
+        db.upsert_node(self.conn, {"id": "after", "title": "A"})
+        self.assertIsNotNone(db.get_node(self.conn, "after"))
+
+    def test_sql_caps_rows(self):
+        for i in range(5):
+            db.upsert_node(self.conn, {"id": f"n{i}", "title": "N"})
+        payload = tool_payload(self.tool_result("mindgap_sql", {"query": "SELECT id FROM nodes", "limit": 2}))
+        self.assertEqual(len(payload["rows"]), 2)
+        self.assertTrue(payload["truncated"])
 
     def test_export_happy(self):
         db.upsert_node(self.conn, {"id": "x", "title": "X"})

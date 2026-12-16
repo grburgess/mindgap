@@ -74,7 +74,9 @@ being used. A missing anchor is worth asking about; a missing done-criterion is 
 
 ## REVIEW
 
-1. `mindgap_find` with `type="todo"`, `tag="status:open"` (exact tag-token match, ordered by `updated_at` DESC). Ask a second time with `tag="status:doing"` when the user wants in-flight work too.
+1. `mindgap_sql` for the exact open set (no `status:done`/`status:dropped` tag, so untagged and `open-action` todos count too):
+   `SELECT id, title, updated_at FROM nodes n WHERE type='todo' AND NOT EXISTS (SELECT 1 FROM json_each(n.tags) WHERE value IN ('status:done','status:dropped')) ORDER BY updated_at DESC`.
+   On a server without `mindgap_sql`, fall back to `mindgap_find` with `type="todo"`, `tag="status:open"`, then `tag="status:doing"`; that misses todos tagged neither.
 2. Group by `part_of` anchor. Show id, title, age, anchor. Scope to one project when the user names one.
 3. When the user picks one, `mindgap_context <id>` — that is the "show me the relevant info" step.
 
