@@ -74,7 +74,8 @@ def build_digest(hook_input, cfg) -> str:
         toks = tokens_from_cwd(hook_input.get("cwd", ""))
         for tok in toks:
             for n in db.search(conn, q=tok, limit=rcfg["max_nodes"] * 4 + len(sup), mode="like"):
-                if n["id"] not in seen and _token_matches(n, tok):
+                # captures (per-reply session notes) are searchable, never recalled
+                if n["id"] not in seen and n.get("type") != "capture" and _token_matches(n, tok):
                     seen.add(n["id"])
                     matched.append(n)
         matched = matched[: rcfg["max_nodes"]]

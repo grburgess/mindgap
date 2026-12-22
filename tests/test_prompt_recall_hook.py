@@ -164,6 +164,19 @@ class PromptRecallHookTest(unittest.TestCase):
         # positive control: "system" in a TITLE still counts
         self.assertIn("concept-install-system-design", proc.stdout)
 
+    def test_capture_nodes_are_not_recalled(self):
+        # 2026-12-22: session captures (one per reply, untagged, chatty) were 5 of 6
+        # prompt-recall hits in a diffuse_muse session; they crowd out real nodes
+        conn = db.connect(self.home / "mindgap.db")
+        db.upsert_node(conn, {"id": "capture-t1", "title": "Widget cache layer buttons moved",
+                              "type": "capture", "body": "widget cache layer"})
+        conn.close()
+        proc = self._run({"cwd": "/tmp/widget_app", "session_id": "S1",
+                          "prompt": "Should we add a cache layer to WIDGET?"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertNotIn("capture-t1", proc.stdout)
+        self.assertIn("decision-widget-cache-program-closed", proc.stdout)
+
     def test_antigravity_pre_invocation_emits_ephemeral_message(self):
         proc = self._run({
             "conversationId": "conv-99",
