@@ -152,11 +152,13 @@ def main(stdin_text=None) -> int:
     try:
         conn = db.connect()
         try:
-            # superseded nodes never reach a session; over-fetch, drop, then cut
+            # superseded nodes and session captures never reach a session: take the
+            # whole ranked pool, drop, then cut. Captures (one per reply, untagged)
+            # were 5 of 6 hits in a diffuse_muse session on 2026-12-22.
             sup = db.superseded_ids(conn)
             limit = rcfg.get("max_prompt", 6)
-            hits = rank_bm25(conn, hook_input.get("prompt", ""), cwd, limit + len(sup))
-            hits = [n for n in hits if n["id"] not in sup][:limit]
+            hits = rank_bm25(conn, hook_input.get("prompt", ""), cwd, 500)
+            hits = [n for n in hits if n["id"] not in sup and n.get("type") != "capture"][:limit]
         finally:
             conn.close()
     except Exception:

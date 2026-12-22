@@ -94,6 +94,16 @@ class RecallHookTest(unittest.TestCase):
         self.assertNotIn("gl-2026-07-01-tail-metric", proc.stdout)
         self.assertIn("1 cross-project learning", proc.stdout)
 
+    def test_capture_nodes_matching_the_folder_are_skipped(self):
+        conn = db.connect(self.home / "mindgap.db")
+        db.upsert_node(conn, {"id": "capture-loop-system-t9", "title": "loop-system session reply",
+                              "type": "capture", "tags": ["loop-system"], "body": "x"})
+        conn.close()
+        proc, _ = self._run({"cwd": "/tmp/loop-system", "session_id": "S10"})
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("loop-system [concept]", proc.stdout)
+        self.assertNotIn("capture-loop-system-t9", proc.stdout)
+
     def test_disabled_prints_nothing(self):
         (self.home / "capture.json").write_text(
             json.dumps({"enabled": True, "recall": {"enabled": False}}))
