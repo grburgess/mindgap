@@ -24,6 +24,6 @@ test('model failure falls back to raw titles and still ingests', async ($, on) =
   on('ui.toast', async () => ({ value: undefined }) as any)
   await $.turn.complete(turn)
   const r: any = await $.command.run({ command: 'mm', args: 'flush' } as any)
-  expect(r.text).toBe('flushed: 1 (raw)')
+  expect(r.text).toBe('flushed: 1 replies -> 1 node (raw)')
   expect(JSON.parse(stdins[0]).nodes[0].title).toBe('raw answer')
 })
